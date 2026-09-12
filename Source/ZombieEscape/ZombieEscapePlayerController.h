@@ -11,6 +11,7 @@
 class UNiagaraSystem;
 class UInputMappingContext;
 class UInputAction;
+class AZombieEscapeCharacter;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
 
@@ -67,12 +68,36 @@ protected:
 	void OnTouchReleased();
 	void MoveForward(float Value);
 	void MoveRight(float Value);
+	void StartFireUp();
+	void StartFireDown();
+	void StartFireLeft();
+	void StartFireRight();
+	void StopFireUp();
+	void StopFireDown();
+	void StopFireLeft();
+	void StopFireRight();
+	void FireUpRepeated();
+	void FireDownRepeated();
+	void FireLeftRepeated();
+	void FireRightRepeated();
+	float GetShootDelay() const;
+	bool CanFire() const;
+	void CommitFireCooldown();
+	AZombieEscapeCharacter* GetControlledCharacter() const;
+	bool IsFireTimerActive(const FTimerHandle& TimerHandle) const;
 
 private:
 	FVector CachedDestination;
 
 	bool bIsTouch; // Is it a touch device
 	float FollowTime; // For how long it has been pressed
+
+	FTimerHandle FireUpTimerHandle;
+	FTimerHandle FireDownTimerHandle;
+	FTimerHandle FireLeftTimerHandle;
+	FTimerHandle FireRightTimerHandle;
+
+	float NextAllowedFireTime;
 };
 
 

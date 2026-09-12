@@ -11,6 +11,7 @@
 #include "InputActionValue.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "TimerManager.h"
 
 DEFINE_LOG_CATEGORY(LogTemplateCharacter);
 
@@ -22,6 +23,7 @@ AZombieEscapePlayerController::AZombieEscapePlayerController()
 	FollowTime = 0.f;
 	MoveForwardAxisName = TEXT("MoveForward");
 	MoveRightAxisName = TEXT("MoveRight");
+	NextAllowedFireTime = 0.f;
 }
 
 void AZombieEscapePlayerController::BeginPlay()
@@ -43,6 +45,15 @@ void AZombieEscapePlayerController::SetupInputComponent()
 
 	InputComponent->BindAxis(MoveForwardAxisName, this, &AZombieEscapePlayerController::MoveForward);
 	InputComponent->BindAxis(MoveRightAxisName, this, &AZombieEscapePlayerController::MoveRight);
+
+	InputComponent->BindKey(EKeys::Up, IE_Pressed, this, &AZombieEscapePlayerController::StartFireUp);
+	InputComponent->BindKey(EKeys::Up, IE_Released, this, &AZombieEscapePlayerController::StopFireUp);
+	InputComponent->BindKey(EKeys::Down, IE_Pressed, this, &AZombieEscapePlayerController::StartFireDown);
+	InputComponent->BindKey(EKeys::Down, IE_Released, this, &AZombieEscapePlayerController::StopFireDown);
+	InputComponent->BindKey(EKeys::Left, IE_Pressed, this, &AZombieEscapePlayerController::StartFireLeft);
+	InputComponent->BindKey(EKeys::Left, IE_Released, this, &AZombieEscapePlayerController::StopFireLeft);
+	InputComponent->BindKey(EKeys::Right, IE_Pressed, this, &AZombieEscapePlayerController::StartFireRight);
+	InputComponent->BindKey(EKeys::Right, IE_Released, this, &AZombieEscapePlayerController::StopFireRight);
 
 	// Set up action bindings
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
@@ -84,6 +95,156 @@ void AZombieEscapePlayerController::MoveRight(float Value)
 		{
 			ControlledPawn->AddMovementInput(FVector::RightVector, Value);
 		}
+	}
+}
+
+AZombieEscapeCharacter* AZombieEscapePlayerController::GetControlledCharacter() const
+{
+	return Cast<AZombieEscapeCharacter>(GetPawn());
+}
+
+float AZombieEscapePlayerController::GetShootDelay() const
+{
+	if (const AZombieEscapeCharacter* ControlledCharacter = GetControlledCharacter())
+	{
+		return FMath::Max(0.05f, ControlledCharacter->GetShootDelay());
+	}
+
+	return 0.25f;
+}
+
+bool AZombieEscapePlayerController::CanFire() const
+{
+	return GetWorld() != nullptr && GetWorld()->GetTimeSeconds() >= NextAllowedFireTime;
+}
+
+void AZombieEscapePlayerController::CommitFireCooldown()
+{
+	NextAllowedFireTime = GetWorld()->GetTimeSeconds() + GetShootDelay();
+}
+
+bool AZombieEscapePlayerController::IsFireTimerActive(const FTimerHandle& TimerHandle) const
+{
+	return GetWorldTimerManager().IsTimerActive(TimerHandle);
+}
+
+void AZombieEscapePlayerController::StartFireUp()
+{
+	if (IsFireTimerActive(FireUpTimerHandle))
+	{
+		return;
+	}
+
+	if (!CanFire())
+	{
+		return;
+	}
+
+	FireUpRepeated();
+	GetWorldTimerManager().SetTimer(FireUpTimerHandle, this, &AZombieEscapePlayerController::FireUpRepeated, GetShootDelay(), true);
+}
+
+void AZombieEscapePlayerController::StartFireDown()
+{
+	if (IsFireTimerActive(FireDownTimerHandle))
+	{
+		return;
+	}
+
+	if (!CanFire())
+	{
+		return;
+	}
+
+	FireDownRepeated();
+	GetWorldTimerManager().SetTimer(FireDownTimerHandle, this, &AZombieEscapePlayerController::FireDownRepeated, GetShootDelay(), true);
+}
+
+void AZombieEscapePlayerController::StartFireLeft()
+{
+	if (IsFireTimerActive(FireLeftTimerHandle))
+	{
+		return;
+	}
+
+	if (!CanFire())
+	{
+		return;
+	}
+
+	FireLeftRepeated();
+	GetWorldTimerManager().SetTimer(FireLeftTimerHandle, this, &AZombieEscapePlayerController::FireLeftRepeated, GetShootDelay(), true);
+}
+
+void AZombieEscapePlayerController::StartFireRight()
+{
+	if (IsFireTimerActive(FireRightTimerHandle))
+	{
+		return;
+	}
+
+	if (!CanFire())
+	{
+		return;
+	}
+
+	FireRightRepeated();
+	GetWorldTimerManager().SetTimer(FireRightTimerHandle, this, &AZombieEscapePlayerController::FireRightRepeated, GetShootDelay(), true);
+}
+
+void AZombieEscapePlayerController::StopFireUp()
+{
+	GetWorldTimerManager().ClearTimer(FireUpTimerHandle);
+}
+
+void AZombieEscapePlayerController::StopFireDown()
+{
+	GetWorldTimerManager().ClearTimer(FireDownTimerHandle);
+}
+
+void AZombieEscapePlayerController::StopFireLeft()
+{
+	GetWorldTimerManager().ClearTimer(FireLeftTimerHandle);
+}
+
+void AZombieEscapePlayerController::StopFireRight()
+{
+	GetWorldTimerManager().ClearTimer(FireRightTimerHandle);
+}
+
+void AZombieEscapePlayerController::FireUpRepeated()
+{
+	if (AZombieEscapeCharacter* ControlledCharacter = GetControlledCharacter())
+	{
+		ControlledCharacter->FireBullet(FVector::ForwardVector);
+		CommitFireCooldown();
+	}
+}
+
+void AZombieEscapePlayerController::FireDownRepeated()
+{
+	if (AZombieEscapeCharacter* ControlledCharacter = GetControlledCharacter())
+	{
+		ControlledCharacter->FireBullet(-FVector::ForwardVector);
+		CommitFireCooldown();
+	}
+}
+
+void AZombieEscapePlayerController::FireLeftRepeated()
+{
+	if (AZombieEscapeCharacter* ControlledCharacter = GetControlledCharacter())
+	{
+		ControlledCharacter->FireBullet(-FVector::RightVector);
+		CommitFireCooldown();
+	}
+}
+
+void AZombieEscapePlayerController::FireRightRepeated()
+{
+	if (AZombieEscapeCharacter* ControlledCharacter = GetControlledCharacter())
+	{
+		ControlledCharacter->FireBullet(FVector::RightVector);
+		CommitFireCooldown();
 	}
 }
 
