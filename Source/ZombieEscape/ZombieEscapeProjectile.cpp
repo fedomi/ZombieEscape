@@ -32,8 +32,8 @@ AZombieEscapeProjectile::AZombieEscapeProjectile()
 	}
 
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileMovement"));
-	ProjectileMovement->InitialSpeed = 1800.f;
-	ProjectileMovement->MaxSpeed = 1800.f;
+	ProjectileMovement->InitialSpeed = 900.f;
+	ProjectileMovement->MaxSpeed = 900.f;
 	ProjectileMovement->bRotationFollowsVelocity = true;
 	ProjectileMovement->bShouldBounce = false;
 

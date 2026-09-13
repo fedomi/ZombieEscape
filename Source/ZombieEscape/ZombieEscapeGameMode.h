@@ -6,6 +6,8 @@
 #include "GameFramework/GameModeBase.h"
 #include "ZombieEscapeGameMode.generated.h"
 
+class AZombieEscapeEnemyBase;
+
 UCLASS(minimalapi)
 class AZombieEscapeGameMode : public AGameModeBase
 {
@@ -13,6 +15,13 @@ class AZombieEscapeGameMode : public AGameModeBase
 
 public:
 	AZombieEscapeGameMode();
+
+protected:
+	virtual void StartPlay() override;
+
+private:
+	UPROPERTY(EditDefaultsOnly, Category = Enemies)
+	TSubclassOf<AZombieEscapeEnemyBase> TestEnemyClass;
 };
 
 
