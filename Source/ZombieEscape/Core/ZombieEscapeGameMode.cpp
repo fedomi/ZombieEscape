@@ -44,8 +44,8 @@ AZombieEscapeGameMode::AZombieEscapeGameMode()
 
 	// Passive item Data Assets created by Tools/Python/setup_phase56_assets.py.
 	static const TCHAR* ItemNames[] = {
-		TEXT("RunningShoes"), TEXT("KevlarVest"), TEXT("Bandages"), TEXT("HairTrigger"), TEXT("HollowPoints"),
-		TEXT("Scope"), TEXT("GasCan"), TEXT("Adrenaline"), TEXT("AmmoBelt"), TEXT("LuckyCharm")
+		TEXT("RunnerBoots"), TEXT("TacticalVest"), TEXT("ExtendedMag"), TEXT("LightTrigger"), TEXT("Scope"),
+		TEXT("HollowPoints"), TEXT("ExperimentalVaccine"), TEXT("ScrapMagnet"), TEXT("Adrenaline"), TEXT("LuckyPlate")
 	};
 	for (const TCHAR* Name : ItemNames)
 	{
@@ -141,7 +141,47 @@ UWeaponData* AZombieEscapeGameMode::GetRandomLootWeapon() const
 			Candidates.Add(Weapon);
 		}
 	}
-	return Candidates.Num() > 0 ? Candidates[FMath::RandRange(0, Candidates.Num() - 1)] : nullptr;
+
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	const UPlayerStatsComponent* Stats = Player ? Player->FindComponentByClass<UPlayerStatsComponent>() : nullptr;
+	const float RareChance = Stats ? Stats->GetStat(EPlayerStat::RareWeaponChance) : 1.f;
+	return PickWeightedLootWeapon(Candidates, RareWeaponWeight * RareChance, FMath::FRand());
+}
+
+UWeaponData* AZombieEscapeGameMode::PickWeightedLootWeapon(TArrayView<UWeaponData* const> Candidates, float RareWeight, float Roll)
+{
+	auto WeightOf = [RareWeight](const UWeaponData* Weapon)
+	{
+		return Weapon->Rarity == EWeaponRarity::Rare ? FMath::Max(0.f, RareWeight) : 1.f;
+	};
+
+	float TotalWeight = 0.f;
+	for (const UWeaponData* Weapon : Candidates)
+	{
+		TotalWeight += WeightOf(Weapon);
+	}
+	if (TotalWeight <= 0.f)
+	{
+		return Candidates.Num() > 0 ? Candidates[0] : nullptr;
+	}
+
+	float Remaining = FMath::Clamp(Roll, 0.f, 1.f) * TotalWeight;
+	UWeaponData* Last = nullptr;
+	for (UWeaponData* Weapon : Candidates)
+	{
+		const float Weight = WeightOf(Weapon);
+		if (Weight <= 0.f)
+		{
+			continue;
+		}
+		Last = Weapon;
+		if (Remaining < Weight)
+		{
+			return Weapon;
+		}
+		Remaining -= Weight;
+	}
+	return Last; // Roll == 1 or rounding.
 }
 
 UPassiveItemData* AZombieEscapeGameMode::GetRandomPassiveItem() const
@@ -180,6 +220,16 @@ AZombieBoss* AZombieEscapeGameMode::GetActiveBoss() const
 void AZombieEscapeGameMode::NotifyEnemyKilled(AZombieEscapeEnemyBase* Enemy, AActor* Killer)
 {
 	++Kills;
+
+	// Bosses heal through "on boss kill" items whatever finished them (fire, poison...).
+	if (Cast<AZombieBoss>(Enemy) != nullptr)
+	{
+		const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+		if (UPlayerStatsComponent* Stats = PlayerPawn ? PlayerPawn->FindComponentByClass<UPlayerStatsComponent>() : nullptr)
+		{
+			Stats->NotifyBossKilled();
+		}
+	}
 
 	// Kills by the player (directly or through its weapons/projectiles/effects) trigger "on kill" items.
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);

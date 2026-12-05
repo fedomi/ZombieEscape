@@ -47,7 +47,7 @@ void AWeaponBase::InitializeWeapon(UWeaponData* InData, int32 InAmmo)
 		return;
 	}
 
-	Ammo = (InAmmo < 0) ? Data->MaxAmmo : FMath::Min(InAmmo, Data->MaxAmmo);
+	Ammo = (InAmmo < 0) ? GetMaxAmmo() : FMath::Min(InAmmo, GetMaxAmmo());
 	NextFireTime = 0.0;
 
 	if (Data->Mesh != nullptr)
@@ -60,7 +60,7 @@ void AWeaponBase::InitializeWeapon(UWeaponData* InData, int32 InAmmo)
 
 int32 AWeaponBase::GetMaxAmmo() const
 {
-	return Data ? Data->MaxAmmo : 0;
+	return Data ? FMath::Max(1, FMath::RoundToInt(Data->MaxAmmo * GetWielderStat(EPlayerStat::MaxAmmo))) : 0;
 }
 
 bool AWeaponBase::HasInfiniteAmmo() const
@@ -75,7 +75,7 @@ bool AWeaponBase::HasAmmo() const
 
 bool AWeaponBase::IsAmmoFull() const
 {
-	return HasInfiniteAmmo() || Ammo >= Data->MaxAmmo;
+	return HasInfiniteAmmo() || Ammo >= GetMaxAmmo();
 }
 
 int32 AWeaponBase::AddAmmo(int32 Amount)
@@ -85,7 +85,7 @@ int32 AWeaponBase::AddAmmo(int32 Amount)
 		return 0;
 	}
 	const int32 OldAmmo = Ammo;
-	Ammo = FMath::Min(Ammo + Amount, Data->MaxAmmo);
+	Ammo = FMath::Min(Ammo + Amount, GetMaxAmmo());
 	return Ammo - OldAmmo;
 }
 
@@ -102,7 +102,7 @@ float AWeaponBase::GetWielderStat(EPlayerStat Stat) const
 	{
 		return Stats->GetStat(Stat);
 	}
-	return (Stat == EPlayerStat::AmmoSaveChance || Stat == EPlayerStat::DamageReduction || Stat == EPlayerStat::LifeOnKill) ? 0.f : 1.f;
+	return UPlayerStatsComponent::GetDefaultStatValue(Stat);
 }
 
 float AWeaponBase::GetHitDamage() const

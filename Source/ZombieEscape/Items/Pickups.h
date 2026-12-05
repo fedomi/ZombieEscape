@@ -59,6 +59,7 @@ protected:
 	virtual FText GetPromptText() const override;
 	virtual void BeginPlay() override;
 	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+	virtual bool CanBeAttractedBy(const AZombieEscapeCharacter* Character) const override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float AmmoFraction = 0.3f;

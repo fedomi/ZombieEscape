@@ -10,7 +10,6 @@ Cómo escribir una tarea:
 
 ## Pendientes
 
-- [ ] Objetos pasivos: contrastar los diez objetos de `Tools/Python/setup_phase56_assets.py` con el documento de diseño y ajustarlos a esta lista: Botas de corredor (más velocidad), Chaleco táctico (más vida máxima), Cargador ampliado (más munición máxima), Gatillo ligero (más cadencia), Mira telescópica (más alcance), Balas huecas (más daño), Vacuna experimental (inmunidad al veneno), Imán de chatarra (atrae munición y monedas), Adrenalina (cura algo de vida al matar a un jefe), Placa de la suerte (más probabilidad de armas raras). Hecho cuando: los diez Data Assets coinciden con la lista y compila.
 - [ ] Animar las piernas del personaje correctamente, según se mueva hacia adelante, hacia atrás o hacia los lados.
 - [ ] Importar y utilizar assets localizados en /Content/Kenney/ para poblar las habitaciones. Son environment props mayormente, de paredes, puertas, árboles, etc. Utiliza los assets de /kenney_mini-forest_1.0/ para el primer nivel, y los de /kenney_graveyard_kit_5.0/ para el segundo. Utiliza los assets de /kenney_modular-dungeon-kit_1.0/ para las paredes de cada habitación en todos los niveles.
 - [ ] La cámara no seguirá al personaje, sino que apuntará al centro de la habitación en curso. Cuando se cambie de habitación, la camará hará un movimiento rápido hacia su nueva posición.
@@ -27,3 +26,4 @@ Cómo escribir una tarea:
 ## Hechas
 
 - Fases 0 a 6 del plan técnico (ver `Docs/TDD-00.md`), salvo el balance y el perfilado en hardware real.
+- Objetos pasivos ajustados a la lista de diseño (botas, chaleco, cargador, gatillo, mira, balas huecas, vacuna, imán, adrenalina, placa de la suerte). Nuevas estadísticas de munición máxima, inmunidad al veneno, imán, vida al matar a un jefe y probabilidad de armas raras; las armas tienen rareza (Lanzallamas y Rifle tóxico son raras). Tests `ZombieEscape.Items.*`.

@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/PlayerStatsComponent.h"
 
 UStatusEffectComponent::UStatusEffectComponent()
 {
@@ -28,6 +29,14 @@ UStatusEffectComponent* UStatusEffectComponent::ApplyStatusEffect(AActor* Target
 	if (const UHealthComponent* Health = Target->FindComponentByClass<UHealthComponent>())
 	{
 		if (Health->IsDead())
+		{
+			return nullptr;
+		}
+	}
+	if (Spec.EffectClass->IsChildOf<UPoisonStatusEffect>())
+	{
+		const UPlayerStatsComponent* Stats = Target->FindComponentByClass<UPlayerStatsComponent>();
+		if (Stats != nullptr && Stats->GetStat(EPlayerStat::PoisonImmunity) >= 1.f)
 		{
 			return nullptr;
 		}

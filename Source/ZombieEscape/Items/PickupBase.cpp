@@ -6,6 +6,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/CombatLibrary.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Player/PlayerStatsComponent.h"
 #include "Player/ZombieEscapeCharacter.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -53,6 +55,8 @@ void APickupBase::Tick(float DeltaSeconds)
 	Mesh->AddLocalRotation(FRotator(0.f, SpinSpeed * DeltaSeconds, 0.f));
 	Mesh->SetRelativeLocation(BaseMeshLocation + FVector(0.f, 0.f, FMath::Sin(Now * 3.0) * BobHeight));
 
+	UpdateMagnet(DeltaSeconds);
+
 	// Auto pickups that were refused (ammo full) or touched during the spawn delay retry while overlapped.
 	if (bAutoPickup && Now - SpawnTime >= PickupDelay)
 	{
@@ -66,6 +70,35 @@ void APickupBase::Tick(float DeltaSeconds)
 			}
 		}
 	}
+}
+
+void APickupBase::UpdateMagnet(float DeltaSeconds)
+{
+	if (!bMagnetic || Price > 0 || GetWorld()->GetTimeSeconds() - SpawnTime < PickupDelay)
+	{
+		return;
+	}
+	AZombieEscapeCharacter* Player = Cast<AZombieEscapeCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	const UPlayerStatsComponent* Stats = Player ? Player->FindComponentByClass<UPlayerStatsComponent>() : nullptr;
+	if (Stats == nullptr || Player->IsDead())
+	{
+		return;
+	}
+	const float Radius = Stats->GetStat(EPlayerStat::MagnetRadius);
+	if (Radius <= 0.f || !CanBeAttractedBy(Player))
+	{
+		return;
+	}
+
+	// Only horizontal movement: the pickup keeps its height above the floor.
+	const FVector ToPlayer = (Player->GetActorLocation() - GetActorLocation()) * FVector(1.f, 1.f, 0.f);
+	const float Distance = ToPlayer.Size();
+	if (Distance > Radius || Distance < KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+	const float Step = FMath::Min(Distance, MagnetSpeed * DeltaSeconds);
+	SetActorLocation(GetActorLocation() + ToPlayer / Distance * Step);
 }
 
 void APickupBase::OnPickupOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,

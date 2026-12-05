@@ -41,6 +41,15 @@ public:
 	/** Called when the player kills a zombie (life on kill). */
 	void NotifyEnemyKilled();
 
+	/** Called when a boss dies (life on boss kill). */
+	void NotifyBossKilled();
+
+	/** Value of a stat with no items (MaxHealth uses the owner's health instead at runtime). */
+	static float GetDefaultStatValue(EPlayerStat Stat);
+
+	/** (Base + Flat) * (1 + Percent), clamped to the stat's valid range. */
+	static float ComputeStat(EPlayerStat Stat, float Base, float Flat, float Percent);
+
 	UPROPERTY(BlueprintAssignable, Category = "Stats")
 	FOnPassiveItemAddedSignature OnPassiveItemAdded;
 
@@ -54,6 +63,7 @@ private:
 	float GetBaseValue(EPlayerStat Stat) const;
 	void Recalculate();
 	void ApplyStats();
+	void HealBy(float Heal);
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Stats")
 	TArray<TObjectPtr<UPassiveItemData>> Items;

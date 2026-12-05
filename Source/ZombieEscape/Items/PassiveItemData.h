@@ -33,6 +33,16 @@ enum class EPlayerStat : uint8
 	AmmoSaveChance,
 	/** Loot drop chance multiplier. */
 	LootLuck,
+	/** Weapon ammo capacity multiplier. */
+	MaxAmmo,
+	/** Immune to poison damage over time when >= 1. */
+	PoisonImmunity,
+	/** Radius in cm inside which ammo and coins fly to the player (0 = off). */
+	MagnetRadius,
+	/** Health restored when a boss dies. */
+	LifeOnBossKill,
+	/** Multiplier of the loot weight of rare weapons. */
+	RareWeaponChance,
 
 	Count UMETA(Hidden)
 };

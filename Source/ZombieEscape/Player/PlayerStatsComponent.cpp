@@ -29,13 +29,37 @@ void UPlayerStatsComponent::BeginPlay()
 
 float UPlayerStatsComponent::GetBaseValue(EPlayerStat Stat) const
 {
+	return Stat == EPlayerStat::MaxHealth ? BaseMaxHealth : GetDefaultStatValue(Stat);
+}
+
+float UPlayerStatsComponent::GetDefaultStatValue(EPlayerStat Stat)
+{
 	switch (Stat)
 	{
-	case EPlayerStat::MaxHealth:       return BaseMaxHealth;
-	case EPlayerStat::DamageReduction: return 0.f;
-	case EPlayerStat::LifeOnKill:      return 0.f;
-	case EPlayerStat::AmmoSaveChance:  return 0.f;
+	case EPlayerStat::MaxHealth:       return 100.f;
+	case EPlayerStat::DamageReduction:
+	case EPlayerStat::LifeOnKill:
+	case EPlayerStat::AmmoSaveChance:
+	case EPlayerStat::PoisonImmunity:
+	case EPlayerStat::MagnetRadius:
+	case EPlayerStat::LifeOnBossKill:  return 0.f;
 	default:                           return 1.f; // Multipliers.
+	}
+}
+
+float UPlayerStatsComponent::ComputeStat(EPlayerStat Stat, float Base, float Flat, float Percent)
+{
+	const float Value = (Base + Flat) * FMath::Max(0.f, 1.f + Percent);
+	switch (Stat)
+	{
+	case EPlayerStat::DamageReduction: return FMath::Clamp(Value, 0.f, 0.8f);
+	case EPlayerStat::AmmoSaveChance:  return FMath::Clamp(Value, 0.f, 0.75f);
+	case EPlayerStat::MaxHealth:       return FMath::Max(1.f, Value);
+	case EPlayerStat::LifeOnKill:
+	case EPlayerStat::PoisonImmunity:
+	case EPlayerStat::MagnetRadius:
+	case EPlayerStat::LifeOnBossKill:  return FMath::Max(0.f, Value);
+	default:                           return FMath::Max(0.1f, Value);
 	}
 }
 
@@ -46,16 +70,7 @@ float UPlayerStatsComponent::GetStat(EPlayerStat Stat) const
 	{
 		return 0.f;
 	}
-
-	const float Value = (GetBaseValue(Stat) + FlatBonus[Index]) * FMath::Max(0.f, 1.f + PercentBonus[Index]);
-	switch (Stat)
-	{
-	case EPlayerStat::DamageReduction: return FMath::Clamp(Value, 0.f, 0.8f);
-	case EPlayerStat::AmmoSaveChance:  return FMath::Clamp(Value, 0.f, 0.75f);
-	case EPlayerStat::MaxHealth:       return FMath::Max(1.f, Value);
-	case EPlayerStat::LifeOnKill:      return FMath::Max(0.f, Value);
-	default:                           return FMath::Max(0.1f, Value);
-	}
+	return ComputeStat(Stat, GetBaseValue(Stat), FlatBonus[Index], PercentBonus[Index]);
 }
 
 void UPlayerStatsComponent::AddPassiveItem(UPassiveItemData* Item)
@@ -137,7 +152,16 @@ void UPlayerStatsComponent::ApplyStats()
 
 void UPlayerStatsComponent::NotifyEnemyKilled()
 {
-	const float Heal = GetStat(EPlayerStat::LifeOnKill);
+	HealBy(GetStat(EPlayerStat::LifeOnKill));
+}
+
+void UPlayerStatsComponent::NotifyBossKilled()
+{
+	HealBy(GetStat(EPlayerStat::LifeOnBossKill));
+}
+
+void UPlayerStatsComponent::HealBy(float Heal)
+{
 	if (Heal > 0.f)
 	{
 		if (UHealthComponent* Health = GetOwner()->FindComponentByClass<UHealthComponent>())

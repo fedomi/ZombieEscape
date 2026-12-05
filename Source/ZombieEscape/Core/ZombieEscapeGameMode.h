@@ -62,12 +62,22 @@ public:
 
 	const TArray<TObjectPtr<UWeaponData>>& GetWeaponPool() const { return WeaponPool; }
 
+	/**
+	 * Weighted pick among Candidates: common weapons weigh 1, rare weapons RareWeight.
+	 * Roll is in [0, 1). Returns null when there is no candidate.
+	 */
+	static UWeaponData* PickWeightedLootWeapon(TArrayView<UWeaponData* const> Candidates, float RareWeight, float Roll);
+
 protected:
 	virtual void StartPlay() override;
 
 	/** Every weapon of the game. Those with bCanDrop can appear as loot. */
 	UPROPERTY(EditDefaultsOnly, Category = "Loot")
 	TArray<TObjectPtr<UWeaponData>> WeaponPool;
+
+	/** Loot weight of a rare weapon relative to a common one (1), before the lucky plate item. */
+	UPROPERTY(EditDefaultsOnly, Category = "Loot", meta = (ClampMin = "0"))
+	float RareWeaponWeight = 0.5f;
 
 	/** The ten passive items. */
 	UPROPERTY(EditDefaultsOnly, Category = "Loot")

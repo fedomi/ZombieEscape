@@ -2,7 +2,8 @@
 Last Descent - asset setup for phases 5 and 6.
 
 Creates (idempotent, existing assets are refreshed):
-  * The ten passive items          /Game/Items/Data/DA_Item_*
+  * The ten passive items          /Game/Items/Data/DA_Item_* (obsolete ones are deleted)
+  * Weapon rarity                  /Game/Weapons/Data/DA_Weapon_* (Flamethrower and ToxicRifle are rare)
   * Pause input action + mappings  /Game/Core/Input/IA_Pause (Escape, P, gamepad Start)
   * Procedural sound effects       SourceArt/Audio/Generated/*.wav -> /Game/Audio/SFX
   * Menu music (procedural drone)  /Game/Audio/Music/MUS_Menu
@@ -14,12 +15,14 @@ Creates (idempotent, existing assets are refreshed):
 
 Requires the C++ module compiled. Run in the editor (Tools > Execute Python Script) or headless:
     UnrealEditor-Cmd.exe ZombieEscape.uproject -run=pythonscript -script="<abs path>/setup_phase56_assets.py"
+Pass "items" after the script path to refresh only the passive items and weapon rarity.
 """
 
 import math
 import os
 import random
 import struct
+import sys
 import wave
 
 import unreal
@@ -59,7 +62,7 @@ def data_asset(name, path, cls):
 
 
 # ---------------------------------------------------------------------------
-# Passive items (provisional design: replace values/names with the design document's)
+# Passive items (list from the design document, see TASKS.md)
 # ---------------------------------------------------------------------------
 
 def modifier(stat, op, value):
@@ -70,55 +73,72 @@ def modifier(stat, op, value):
     return m
 
 
-def effect(effect_class, duration, magnitude, chance):
-    spec = unreal.StatusEffectSpec()
-    spec.set_editor_property("effect_class", effect_class.static_class())
-    spec.set_editor_property("duration", duration)
-    spec.set_editor_property("magnitude", magnitude)
-    spec.set_editor_property("chance", chance)
-    return spec
-
-
 S = unreal.PlayerStat
 ADD = unreal.StatModifierOp.ADD
 PCT = unreal.StatModifierOp.ADD_PERCENT
 
+# key, name, description, modifiers, heal on pickup, price, color.
+# Extra max health always comes filled, so the vest needs no heal_on_pickup.
 ITEMS = [
-    ("RunningShoes", "Zapatillas de correr", "+15% velocidad de movimiento.",
-     [modifier(S.MOVE_SPEED, PCT, 0.15)], [], 0, 12, (0.2, 0.7, 1.0)),
-    ("KevlarVest", "Chaleco de kevlar", "Recibes un 15% menos de dano.",
-     [modifier(S.DAMAGE_REDUCTION, ADD, 0.15)], [], 0, 18, (0.3, 0.35, 0.45)),
-    ("Bandages", "Vendas", "+25 de vida maxima y te cura 25.",
-     [modifier(S.MAX_HEALTH, ADD, 25.0)], [], 25.0, 12, (0.95, 0.9, 0.85)),
-    ("HairTrigger", "Gatillo sensible", "+20% cadencia de disparo.",
-     [modifier(S.FIRE_RATE, PCT, 0.2)], [], 0, 18, (1.0, 0.85, 0.2)),
-    ("HollowPoints", "Balas de punta hueca", "+25% de dano con todas las armas.",
-     [modifier(S.DAMAGE, PCT, 0.25)], [], 0, 22, (0.85, 0.3, 0.1)),
-    ("Scope", "Mira telescopica", "+30% alcance y +25% velocidad de proyectil.",
-     [modifier(S.RANGE, PCT, 0.3), modifier(S.PROJECTILE_SPEED, PCT, 0.25)], [], 0, 14, (0.2, 0.9, 0.6)),
-    ("GasCan", "Bidon de gasolina", "Cada impacto tiene un 20% de prender fuego.",
-     [], [lambda: effect(unreal.BurnStatusEffect, 3.0, 5.0, 0.2)], 0, 20, (1.0, 0.4, 0.05)),
-    ("Adrenaline", "Jeringa de adrenalina", "Recuperas 2 de vida por cada zombie abatido.",
-     [modifier(S.LIFE_ON_KILL, ADD, 2.0)], [], 0, 20, (0.9, 0.1, 0.4)),
-    ("AmmoBelt", "Cinturon de municion", "25% de probabilidad de no gastar municion.",
-     [modifier(S.AMMO_SAVE_CHANCE, ADD, 0.25)], [], 0, 15, (0.5, 0.45, 0.25)),
-    ("LuckyCharm", "Amuleto de la suerte", "+50% de probabilidad de botin.",
-     [modifier(S.LOOT_LUCK, PCT, 0.5)], [], 0, 15, (0.3, 1.0, 0.3)),
+    ("RunnerBoots", "Botas de corredor", "+15% velocidad de movimiento.",
+     [modifier(S.MOVE_SPEED, PCT, 0.15)], 0, 12, (0.2, 0.7, 1.0)),
+    ("TacticalVest", "Chaleco tactico", "+25 de vida maxima.",
+     [modifier(S.MAX_HEALTH, ADD, 25.0)], 0, 15, (0.3, 0.35, 0.45)),
+    ("ExtendedMag", "Cargador ampliado", "+50% de municion maxima.",
+     [modifier(S.MAX_AMMO, PCT, 0.5)], 0, 14, (0.5, 0.45, 0.25)),
+    ("LightTrigger", "Gatillo ligero", "+20% cadencia de disparo.",
+     [modifier(S.FIRE_RATE, PCT, 0.2)], 0, 18, (1.0, 0.85, 0.2)),
+    ("Scope", "Mira telescopica", "+30% alcance.",
+     [modifier(S.RANGE, PCT, 0.3)], 0, 14, (0.2, 0.9, 0.6)),
+    ("HollowPoints", "Balas huecas", "+25% de dano con todas las armas.",
+     [modifier(S.DAMAGE, PCT, 0.25)], 0, 22, (0.85, 0.3, 0.1)),
+    ("ExperimentalVaccine", "Vacuna experimental", "Inmunidad al veneno.",
+     [modifier(S.POISON_IMMUNITY, ADD, 1.0)], 0, 16, (0.4, 1.0, 0.8)),
+    ("ScrapMagnet", "Iman de chatarra", "Atrae la municion y las monedas cercanas.",
+     [modifier(S.MAGNET_RADIUS, ADD, 600.0)], 0, 15, (0.7, 0.7, 0.75)),
+    ("Adrenaline", "Adrenalina", "Recuperas 25 de vida al matar a un jefe.",
+     [modifier(S.LIFE_ON_BOSS_KILL, ADD, 25.0)], 0, 20, (0.9, 0.1, 0.4)),
+    ("LuckyPlate", "Placa de la suerte", "Las armas raras salen el doble.",
+     [modifier(S.RARE_WEAPON_CHANCE, PCT, 1.0)], 0, 15, (0.3, 1.0, 0.3)),
 ]
+
+# Items of the provisional design that are no longer in the game.
+OBSOLETE_ITEMS = ["RunningShoes", "KevlarVest", "Bandages", "HairTrigger", "GasCan", "AmmoBelt", "LuckyCharm"]
+
+RARE_WEAPONS = ["Flamethrower", "ToxicRifle"]
+ALL_WEAPONS = ["Pistol", "Shotgun", "Bat", "Flamethrower", "ToxicRifle"]
 
 
 def setup_items():
-    for key, name, desc, mods, effects, heal, price, color in ITEMS:
+    for key, name, desc, mods, heal, price, color in ITEMS:
         asset = data_asset("DA_Item_" + key, ITEM_PATH, unreal.PassiveItemData)
         asset.set_editor_property("display_name", name)
         asset.set_editor_property("description", desc)
         asset.set_editor_property("modifiers", mods)
-        asset.set_editor_property("bonus_hit_effects", [make() for make in effects])
+        asset.set_editor_property("bonus_hit_effects", [])
         asset.set_editor_property("heal_on_pickup", heal)
         asset.set_editor_property("price", price)
         asset.set_editor_property("color", unreal.LinearColor(color[0], color[1], color[2], 1.0))
         eal.save_loaded_asset(asset)
+    for key in OBSOLETE_ITEMS:
+        path = ITEM_PATH + "/DA_Item_" + key
+        if eal.does_asset_exist(path):
+            if eal.delete_asset(path):
+                log("Deleted obsolete item " + path)
+            else:
+                warn("Could not delete " + path)
     log("Passive items: %d" % len(ITEMS))
+
+
+def setup_weapon_rarity():
+    for name in ALL_WEAPONS:
+        path = "/Game/Weapons/Data/DA_Weapon_" + name
+        if eal.does_asset_exist(path):
+            asset = eal.load_asset(path)
+            rarity = unreal.WeaponRarity.RARE if name in RARE_WEAPONS else unreal.WeaponRarity.COMMON
+            asset.set_editor_property("rarity", rarity)
+            eal.save_loaded_asset(asset)
+    log("Rare weapons: " + ", ".join(RARE_WEAPONS))
 
 
 def setup_weapon_recoil():
@@ -406,6 +426,10 @@ def setup_menu_map():
 
 def main():
     setup_items()
+    setup_weapon_rarity()
+    if "items" in sys.argv[1:]:
+        log("Done (items only)")
+        return
     setup_weapon_recoil()
     setup_pause_input()
     sounds, game_music, explosion = setup_audio()

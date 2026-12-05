@@ -59,6 +59,12 @@ protected:
 
 	void SetMeshColor(const FLinearColor& Color);
 
+	/** Whether a magnetic pickup should fly to Character right now (e.g. not when the ammo is full). */
+	virtual bool CanBeAttractedBy(const AZombieEscapeCharacter* Character) const { return true; }
+
+	/** Flies towards the player when inside the player's MagnetRadius stat (free pickups only). */
+	void UpdateMagnet(float DeltaSeconds);
+
 	UFUNCTION()
 	void OnPickupOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 		UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
@@ -78,6 +84,14 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
 	float SpinSpeed = 90.f;
+
+	/** Pulled by the scrap magnet item (ammo, coins). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Magnet")
+	bool bMagnetic = false;
+
+	/** Speed in cm/s at which a magnetic pickup flies to the player. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Magnet", meta = (ClampMin = "0", EditCondition = "bMagnetic"))
+	float MagnetSpeed = 900.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
 	float BobHeight = 10.f;

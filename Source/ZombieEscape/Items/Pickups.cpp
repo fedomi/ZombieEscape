@@ -12,6 +12,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Items/PassiveItemData.h"
 #include "Player/PlayerStatsComponent.h"
+#include "Weapons/WeaponBase.h"
 #include "Weapons/WeaponData.h"
 #include "Weapons/WeaponInventoryComponent.h"
 
@@ -85,6 +86,7 @@ bool AWeaponPickup::ApplyPickup(AZombieEscapeCharacter* Character)
 AAmmoPickup::AAmmoPickup()
 {
 	Mesh->SetRelativeScale3D(FVector(0.35f, 0.25f, 0.2f));
+	bMagnetic = true;
 }
 
 void AAmmoPickup::BeginPlay()
@@ -104,6 +106,24 @@ bool AAmmoPickup::ApplyPickup(AZombieEscapeCharacter* Character)
 	return Inventory != nullptr && Inventory->AddAmmoFraction(AmmoFraction) > 0;
 }
 
+bool AAmmoPickup::CanBeAttractedBy(const AZombieEscapeCharacter* Character) const
+{
+	const UWeaponInventoryComponent* Inventory = Character->GetWeaponInventory();
+	if (Inventory == nullptr)
+	{
+		return false;
+	}
+	for (int32 SlotIndex = 0; SlotIndex < UWeaponInventoryComponent::NumSlots; ++SlotIndex)
+	{
+		const AWeaponBase* Weapon = Inventory->GetWeaponInSlot(SlotIndex);
+		if (Weapon != nullptr && !Weapon->IsAmmoFull())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 // ---------------------------------------------------------------------------
 // Coin
 // ---------------------------------------------------------------------------
@@ -119,6 +139,7 @@ ACoinPickup::ACoinPickup()
 	Mesh->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.05f));
 	Mesh->SetRelativeRotation(FRotator(0.f, 0.f, 90.f));
 	SpinSpeed = 180.f;
+	bMagnetic = true;
 }
 
 void ACoinPickup::BeginPlay()

@@ -22,6 +22,14 @@ enum class EWeaponFireMode : uint8
 	Melee
 };
 
+UENUM(BlueprintType)
+enum class EWeaponRarity : uint8
+{
+	Common,
+	/** Less frequent as loot; the lucky plate item makes it more likely. */
+	Rare
+};
+
 /**
  * Static description of a weapon. Each weapon of the game is one Data Asset of this class
  * (see Content/Weapons/Data, created by Tools/Python/setup_gameplay_assets.py).
@@ -123,4 +131,7 @@ public:
 	/** Whether this weapon can appear as loot or in treasure rooms. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot")
 	bool bCanDrop = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loot", meta = (EditCondition = "bCanDrop"))
+	EWeaponRarity Rarity = EWeaponRarity::Common;
 };
