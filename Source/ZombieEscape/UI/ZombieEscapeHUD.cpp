@@ -1,0 +1,89 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "UI/ZombieEscapeHUD.h"
+
+#include "Blueprint/UserWidget.h"
+#include "UI/ZEWidgets.h"
+
+namespace
+{
+	FText FormatRunTime(float Seconds)
+	{
+		const int32 Total = FMath::Max(0, FMath::FloorToInt(Seconds));
+		return FText::FromString(FString::Printf(TEXT("%02d:%02d"), Total / 60, Total % 60));
+	}
+}
+
+void AZombieEscapeHUD::BeginPlay()
+{
+	Super::BeginPlay();
+
+	APlayerController* PC = GetOwningPlayerController();
+	if (PC == nullptr || !PC->IsLocalController())
+	{
+		return;
+	}
+
+	TSubclassOf<UZEGameHUDWidget> Class = GameHUDClass ? GameHUDClass : TSubclassOf<UZEGameHUDWidget>(UZEGameHUDWidget::StaticClass());
+	GameHUD = CreateWidget<UZEGameHUDWidget>(PC, Class);
+	if (GameHUD != nullptr)
+	{
+		GameHUD->AddToViewport(0);
+	}
+}
+
+UUserWidget* AZombieEscapeHUD::ShowPauseMenu(bool bShow)
+{
+	if (!bShow)
+	{
+		if (PauseMenu != nullptr)
+		{
+			PauseMenu->RemoveFromParent();
+			PauseMenu = nullptr;
+		}
+		return nullptr;
+	}
+
+	if (PauseMenu == nullptr)
+	{
+		PauseMenu = CreateWidget<UZEMenuWidget>(GetOwningPlayerController(), UZEMenuWidget::StaticClass());
+		PauseMenu->Setup(NSLOCTEXT("Menu", "Paused", "PAUSA"), FText::GetEmpty(), FLinearColor::White, {
+			{ NSLOCTEXT("Menu", "Resume", "Continuar"), EZEMenuAction::Resume },
+			{ NSLOCTEXT("Menu", "Restart", "Reiniciar partida"), EZEMenuAction::Restart },
+			{ NSLOCTEXT("Menu", "MainMenu", "Menu principal"), EZEMenuAction::MainMenu },
+			{ NSLOCTEXT("Menu", "Quit", "Salir del juego"), EZEMenuAction::Quit }
+		}, 0.6f);
+		PauseMenu->AddToViewport(10);
+	}
+	return PauseMenu;
+}
+
+UUserWidget* AZombieEscapeHUD::ShowEndScreen(const FRunSummary& Summary)
+{
+	if (EndScreen != nullptr)
+	{
+		return EndScreen;
+	}
+
+	const FText Title = Summary.bWon ? NSLOCTEXT("Menu", "Won", "HAS ESCAPADO") : NSLOCTEXT("Menu", "Died", "HAS MUERTO");
+	const FLinearColor TitleColor = Summary.bWon ? FLinearColor(0.3f, 0.95f, 0.4f) : FLinearColor(0.9f, 0.1f, 0.1f);
+
+	FFormatNamedArguments Args;
+	Args.Add(TEXT("Level"), Summary.LevelReached);
+	Args.Add(TEXT("Time"), FormatRunTime(Summary.TimeSeconds));
+	Args.Add(TEXT("Kills"), Summary.Kills);
+	Args.Add(TEXT("Coins"), Summary.CoinsCollected);
+	Args.Add(TEXT("Items"), Summary.ItemsCollected);
+	Args.Add(TEXT("Seed"), FText::AsNumber(Summary.Seed, &FNumberFormattingOptions::DefaultNoGrouping()));
+	const FText Body = FText::Format(NSLOCTEXT("Menu", "Summary",
+		"Nivel alcanzado: {Level}     Tiempo: {Time}\nZombies abatidos: {Kills}     Monedas: {Coins}     Objetos: {Items}\nSemilla: {Seed}"), Args);
+
+	EndScreen = CreateWidget<UZEMenuWidget>(GetOwningPlayerController(), UZEMenuWidget::StaticClass());
+	EndScreen->Setup(Title, Body, TitleColor, {
+		{ NSLOCTEXT("Menu", "NewRun", "Nueva partida"), EZEMenuAction::Restart },
+		{ NSLOCTEXT("Menu", "MainMenu", "Menu principal"), EZEMenuAction::MainMenu },
+		{ NSLOCTEXT("Menu", "Quit", "Salir del juego"), EZEMenuAction::Quit }
+	}, 0.7f);
+	EndScreen->AddToViewport(20);
+	return EndScreen;
+}

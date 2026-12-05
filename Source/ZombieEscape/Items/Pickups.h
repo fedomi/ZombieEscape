@@ -1,0 +1,140 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Items/PickupBase.h"
+#include "Pickups.generated.h"
+
+class UWeaponData;
+class UPassiveItemData;
+
+/** Weapon lying on the floor. Interact to take it: it fills an empty slot or replaces the active weapon. */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API AWeaponPickup : public APickupBase
+{
+	GENERATED_BODY()
+
+public:
+	AWeaponPickup();
+
+	/** Must be called before BeginPlay (deferred spawn) or right after spawning. */
+	UFUNCTION(BlueprintCallable, Category = "Pickup")
+	void SetWeaponData(UWeaponData* InData, int32 InAmmo = -1);
+
+	UFUNCTION(BlueprintPure, Category = "Pickup")
+	UWeaponData* GetWeaponData() const { return WeaponData; }
+
+	virtual int32 GetDefaultShopPrice() const override { return 15; }
+
+protected:
+	virtual FText GetPromptText() const override;
+	virtual void BeginPlay() override;
+	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+
+	/** Leave empty to roll a random weapon from the game mode's loot pool. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	TObjectPtr<UWeaponData> WeaponData;
+
+	/** Ammo inside the weapon (-1 = full). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	int32 Ammo = -1;
+
+private:
+	void RefreshVisuals();
+};
+
+/** Refills every held weapon by a fraction of its capacity. */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API AAmmoPickup : public APickupBase
+{
+	GENERATED_BODY()
+
+public:
+	AAmmoPickup();
+
+	virtual int32 GetDefaultShopPrice() const override { return 6; }
+
+protected:
+	virtual FText GetPromptText() const override;
+	virtual void BeginPlay() override;
+	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.01", ClampMax = "1"))
+	float AmmoFraction = 0.3f;
+};
+
+/** Run currency (spent in shops, phase 5). */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API ACoinPickup : public APickupBase
+{
+	GENERATED_BODY()
+
+public:
+	ACoinPickup();
+
+protected:
+	virtual EFeedbackSound GetPickupSound() const override { return EFeedbackSound::Coin; }
+	virtual void BeginPlay() override;
+	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "1"))
+	int32 Value = 1;
+};
+
+/** Restores health. */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API AHealthPickup : public APickupBase
+{
+	GENERATED_BODY()
+
+public:
+	AHealthPickup();
+
+	virtual int32 GetDefaultShopPrice() const override { return 8; }
+
+protected:
+	virtual FText GetPromptText() const override;
+	virtual void BeginPlay() override;
+	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "1"))
+	float HealAmount = 25.f;
+};
+
+/** Passive item lying on a pedestal (treasure room, boss reward, shop). Interact to take it. */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API APassiveItemPickup : public APickupBase
+{
+	GENERATED_BODY()
+
+public:
+	APassiveItemPickup();
+
+	/** Must be called before BeginPlay (deferred spawn) or right after spawning. */
+	UFUNCTION(BlueprintCallable, Category = "Pickup")
+	void SetItemData(UPassiveItemData* InItem);
+
+	UFUNCTION(BlueprintPure, Category = "Pickup")
+	UPassiveItemData* GetItemData() const { return Item; }
+
+	virtual int32 GetDefaultShopPrice() const override;
+
+	/** Description shown under the prompt. */
+	FText GetDescription() const;
+
+protected:
+	virtual FText GetPromptText() const override;
+	virtual void BeginPlay() override;
+	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+
+	/** Leave empty to roll a random item the player doesn't own yet. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	TObjectPtr<UPassiveItemData> Item;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pickup")
+	TObjectPtr<UStaticMeshComponent> Pedestal;
+
+private:
+	void RefreshVisuals();
+};

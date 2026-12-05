@@ -1,0 +1,405 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Levels/DungeonGenerator.h"
+
+#include "Core/ZombieEscapeGameMode.h"
+#include "EngineUtils.h"
+#include "Enemies/ZombieEscapeEnemyBase.h"
+#include "Enemies/ZombieBosses.h"
+#include "Enemies/ZombieTypes.h"
+#include "Core/GameFeedback.h"
+#include "Engine/World.h"
+#include "Items/PickupBase.h"
+#include "Kismet/GameplayStatics.h"
+#include "Levels/DungeonRoom.h"
+#include "Levels/LevelExitPortal.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Components/BrushComponent.h"
+#include "NavigationSystem.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "TimerManager.h"
+#include "Weapons/ZombieEscapeProjectile.h"
+#include "ZombieEscape.h"
+
+ADungeonGenerator::ADungeonGenerator()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+
+	DefaultRoomClass = ADungeonRoom::StaticClass();
+	ExitPortalClass = ALevelExitPortal::StaticClass();
+	BossClasses = {
+		AZombieBossButcher::StaticClass(),
+		AZombieBossHordeMother::StaticClass(),
+		AZombieBossPatientZero::StaticClass(),
+		AZombieBossColossus::StaticClass(),
+		AZombieBossHiveMind::StaticClass()
+	};
+
+	// Enemy types unlock progressively: new threats appear as the player descends.
+	auto AddEntry = [this](TSubclassOf<AZombieEscapeEnemyBase> Class, float Weight, int32 MinLevel)
+	{
+		FEnemySpawnEntry& Entry = EnemyTable.AddDefaulted_GetRef();
+		Entry.EnemyClass = Class;
+		Entry.Weight = Weight;
+		Entry.MinLevel = MinLevel;
+	};
+	AddEntry(AZombieBasic::StaticClass(), 5.f, 1);
+	AddEntry(AZombieRunner::StaticClass(), 2.f, 1);
+	AddEntry(AZombieSpitter::StaticClass(), 2.f, 2);
+	AddEntry(AZombieExploder::StaticClass(), 1.5f, 2);
+	AddEntry(AZombieTank::StaticClass(), 1.f, 3);
+}
+
+void ADungeonGenerator::BeginPlay()
+{
+	Super::BeginPlay();
+
+	int32 CommandLineSeed = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("DungeonSeed="), CommandLineSeed))
+	{
+		RunSeed = CommandLineSeed;
+	}
+	else if (bUseFixedSeed)
+	{
+		RunSeed = FixedSeed;
+	}
+	else
+	{
+		RunSeed = FMath::Rand();
+	}
+
+	StartLevel(1);
+}
+
+int32 ADungeonGenerator::GetLevelSeed(int32 LevelIndex) const
+{
+	return int32(HashCombine(GetTypeHash(RunSeed), GetTypeHash(LevelIndex)) & 0x7FFFFFFF);
+}
+
+FVector ADungeonGenerator::GetCellWorldLocation(const FIntPoint& Cell) const
+{
+	return GetActorLocation() + FVector(Cell.X * RoomSize, Cell.Y * RoomSize, 0.f);
+}
+
+void ADungeonGenerator::RestartWithSeed(int32 NewRunSeed)
+{
+	RunSeed = NewRunSeed;
+	StartLevel(1);
+}
+
+void ADungeonGenerator::StartLevel(int32 LevelIndex)
+{
+	ClearLevel();
+
+	CurrentLevel = FMath::Clamp(LevelIndex, 1, MaxLevels);
+	const int32 Seed = GetLevelSeed(CurrentLevel);
+	Layout = FDungeonLayoutGenerator::Generate(Seed, GenerationParams);
+
+	// Move the player first: rooms check on BeginPlay whether the player is already inside them.
+	MovePlayerToStart();
+	SpawnRooms();
+	UpdateNavigationBounds();
+
+	UE_LOG(LogZombieEscape, Log, TEXT("Dungeon level %d/%d generated: %d rooms, run seed %d, level seed %d."),
+		CurrentLevel, MaxLevels, Layout.Rooms.Num(), RunSeed, Seed);
+
+	OnLevelStarted.Broadcast(CurrentLevel, Seed);
+}
+
+void ADungeonGenerator::ClearLevel()
+{
+	if (ExitPortal != nullptr)
+	{
+		ExitPortal->Destroy();
+		ExitPortal = nullptr;
+	}
+
+	for (TPair<FIntPoint, TObjectPtr<ADungeonRoom>>& Pair : Rooms)
+	{
+		if (IsValid(Pair.Value))
+		{
+			Pair.Value->CleanupSpawnedActors();
+			Pair.Value->Destroy();
+		}
+	}
+	Rooms.Reset();
+
+	// Loot, corpses and stray shots from the previous level.
+	UWorld* World = GetWorld();
+	for (TActorIterator<APickupBase> It(World); It; ++It)
+	{
+		It->Destroy();
+	}
+	for (TActorIterator<AZombieEscapeEnemyBase> It(World); It; ++It)
+	{
+		It->Destroy();
+	}
+	for (TActorIterator<AZombieEscapeProjectile> It(World); It; ++It)
+	{
+		It->Destroy();
+	}
+
+	VisitedCells.Reset();
+	CurrentCell = FIntPoint::ZeroValue;
+	Layout.Reset();
+}
+
+void ADungeonGenerator::SpawnRooms()
+{
+	for (const FDungeonRoomData& RoomData : Layout.Rooms)
+	{
+		TSubclassOf<ADungeonRoom> RoomClass = DefaultRoomClass;
+		if (const TSubclassOf<ADungeonRoom>* Override = RoomClassOverrides.Find(RoomData.Type))
+		{
+			if (*Override != nullptr)
+			{
+				RoomClass = *Override;
+			}
+		}
+		if (RoomClass == nullptr)
+		{
+			RoomClass = ADungeonRoom::StaticClass();
+		}
+
+		const FTransform Transform(FRotator::ZeroRotator, GetCellWorldLocation(RoomData.Cell));
+		ADungeonRoom* Room = GetWorld()->SpawnActorDeferred<ADungeonRoom>(RoomClass, Transform, this, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (Room == nullptr)
+		{
+			continue;
+		}
+		Room->InitializeRoom(this, RoomData, CurrentLevel, RoomSize);
+		UGameplayStatics::FinishSpawningActor(Room, Transform);
+#if WITH_EDITOR
+		Room->SetActorLabel(FString::Printf(TEXT("Room_%s_%d_%d"), *UEnum::GetDisplayValueAsText(RoomData.Type).ToString(),
+			RoomData.Cell.X, RoomData.Cell.Y));
+		Room->SetFolderPath(TEXT("Dungeon"));
+#endif
+		Rooms.Add(RoomData.Cell, Room);
+	}
+}
+
+void ADungeonGenerator::UpdateNavigationBounds()
+{
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (NavSys == nullptr || Layout.Rooms.Num() == 0)
+	{
+		return;
+	}
+
+	FBox Bounds(ForceInit);
+	for (const FDungeonRoomData& Room : Layout.Rooms)
+	{
+		const FVector Center = GetCellWorldLocation(Room.Cell);
+		Bounds += Center - FVector(RoomSize * 0.5f, RoomSize * 0.5f, 200.f);
+		Bounds += Center + FVector(RoomSize * 0.5f, RoomSize * 0.5f, 600.f);
+	}
+	Bounds = Bounds.ExpandBy(FVector(200.f, 200.f, 0.f));
+
+	// Brushes are static: replace the volume each level instead of moving it.
+	if (NavBounds != nullptr)
+	{
+		NavBounds->Destroy();
+		NavBounds = nullptr;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	NavBounds = GetWorld()->SpawnActor<ANavMeshBoundsVolume>(ANavMeshBoundsVolume::StaticClass(),
+		FTransform(Bounds.GetCenter()), SpawnParams);
+	if (NavBounds == nullptr)
+	{
+		UE_LOG(LogZombieEscape, Error, TEXT("Could not spawn the dungeon navigation bounds."));
+		return;
+	}
+
+	// Volumes spawned at runtime have no brush model: give the brush component a box body,
+	// which is what UBrushComponent::CalcBounds falls back to outside the editor.
+	UBrushComponent* BrushComponent = NavBounds->GetBrushComponent();
+	UBodySetup* BodySetup = NewObject<UBodySetup>(BrushComponent);
+	FKBoxElem Box(Bounds.GetSize().X, Bounds.GetSize().Y, Bounds.GetSize().Z);
+	BodySetup->AggGeom.BoxElems.Add(Box);
+	BrushComponent->BrushBodySetup = BodySetup;
+	BrushComponent->UpdateBounds();
+
+	NavSys->OnNavigationBoundsUpdated(NavBounds);
+}
+
+void ADungeonGenerator::MovePlayerToStart()
+{
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (Player == nullptr)
+	{
+		// The pawn may not be spawned yet on the very first frame: try again next tick.
+		GetWorldTimerManager().SetTimerForNextTick(this, &ADungeonGenerator::MovePlayerToStart);
+		return;
+	}
+
+	const FVector StartLocation = GetCellWorldLocation(FIntPoint::ZeroValue) + FVector(0.f, 0.f, 120.f);
+	Player->TeleportTo(StartLocation, FRotator::ZeroRotator, false, true);
+	if (AController* Controller = Player->GetController())
+	{
+		Controller->SetControlRotation(FRotator::ZeroRotator);
+	}
+
+	VisitedCells.Add(FIntPoint::ZeroValue);
+	CurrentCell = FIntPoint::ZeroValue;
+}
+
+bool ADungeonGenerator::TeleportPlayerToRoom(EDungeonRoomType Type)
+{
+	const FDungeonRoomData* Room = Layout.FindRoomOfType(Type);
+	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (Room == nullptr || Player == nullptr)
+	{
+		return false;
+	}
+	Player->TeleportTo(GetCellWorldLocation(Room->Cell) + FVector(0.f, 0.f, 120.f), Player->GetActorRotation(), false, true);
+	return true;
+}
+
+void ADungeonGenerator::NotifyPlayerEnteredRoom(ADungeonRoom* Room)
+{
+	if (Room == nullptr)
+	{
+		return;
+	}
+	CurrentCell = Room->GetRoomData().Cell;
+	VisitedCells.Add(CurrentCell);
+}
+
+bool ADungeonGenerator::IsRoomDiscovered(const FIntPoint& Cell) const
+{
+	if (VisitedCells.Contains(Cell))
+	{
+		return true;
+	}
+	const FDungeonRoomData* Room = Layout.FindRoom(Cell);
+	if (Room == nullptr || Room->Type == EDungeonRoomType::Secret)
+	{
+		return false;
+	}
+	for (int32 Dir = 0; Dir < DungeonDirection::Count; ++Dir)
+	{
+		const EDungeonDirection Direction = EDungeonDirection(Dir);
+		if (Room->HasDoor(Direction) && VisitedCells.Contains(Cell + DungeonDirection::ToOffset(Direction)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ADungeonGenerator::GetEnemiesForRoom(const FDungeonRoomData& Room, TArray<FEnemySpawnRequest>& OutRequests) const
+{
+	OutRequests.Reset();
+
+	// Per-room stream: the same seed always produces the same enemies in the same room.
+	FRandomStream Stream(HashCombine(GetTypeHash(GetLevelSeed(CurrentLevel)), GetTypeHash(Room.Cell)));
+	const float HealthMultiplier = GetHealthMultiplier();
+	const float DamageMultiplier = GetDamageMultiplier();
+
+	if (Room.Type == EDungeonRoomType::Boss)
+	{
+		if (BossClasses.Num() > 0)
+		{
+			FEnemySpawnRequest& Boss = OutRequests.AddDefaulted_GetRef();
+			Boss.EnemyClass = BossClasses[FMath::Clamp(CurrentLevel - 1, 0, BossClasses.Num() - 1)];
+			// Bosses are tuned per level already; only the general curve applies.
+			Boss.HealthMultiplier = BossHealthMultiplier;
+			Boss.DamageMultiplier = 1.f;
+			Boss.Scale = BossScale;
+		}
+		return;
+	}
+
+	TArray<const FEnemySpawnEntry*> Available;
+	float TotalWeight = 0.f;
+	for (const FEnemySpawnEntry& Entry : EnemyTable)
+	{
+		if (Entry.EnemyClass != nullptr && Entry.Weight > 0.f && Entry.MinLevel <= CurrentLevel)
+		{
+			Available.Add(&Entry);
+			TotalWeight += Entry.Weight;
+		}
+	}
+	if (Available.Num() == 0)
+	{
+		return;
+	}
+
+	const int32 Count = FMath::Clamp(
+		BaseEnemiesPerRoom + FMath::FloorToInt(EnemiesPerLevel * (CurrentLevel - 1)) + Room.Distance / DistancePerExtraEnemy
+			+ Stream.RandRange(-1, 1),
+		1, MaxEnemiesPerRoom);
+
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		float Roll = Stream.FRandRange(0.f, TotalWeight);
+		const FEnemySpawnEntry* Picked = Available.Last();
+		for (const FEnemySpawnEntry* Entry : Available)
+		{
+			Roll -= Entry->Weight;
+			if (Roll <= 0.f)
+			{
+				Picked = Entry;
+				break;
+			}
+		}
+
+		FEnemySpawnRequest& Request = OutRequests.AddDefaulted_GetRef();
+		Request.EnemyClass = Picked->EnemyClass;
+		Request.HealthMultiplier = HealthMultiplier;
+		Request.DamageMultiplier = DamageMultiplier;
+	}
+}
+
+void ADungeonGenerator::NotifyBossRoomCleared(ADungeonRoom* Room)
+{
+	if (Room == nullptr || ExitPortal != nullptr || ExitPortalClass == nullptr)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Location = Room->GetActorLocation() + FVector(0.f, 0.f, 50.f);
+	ExitPortal = GetWorld()->SpawnActor<ALevelExitPortal>(ExitPortalClass, Location, FRotator::ZeroRotator, SpawnParams);
+	if (ExitPortal != nullptr)
+	{
+		ExitPortal->SetGenerator(this);
+	}
+	UE_LOG(LogZombieEscape, Log, TEXT("Boss of level %d defeated: exit open."), CurrentLevel);
+}
+
+void ADungeonGenerator::AdvanceToNextLevel()
+{
+	if (bAdvancePending)
+	{
+		return;
+	}
+	bAdvancePending = true;
+	// Never tear the level down from inside an overlap callback.
+	GetWorldTimerManager().SetTimerForNextTick(this, &ADungeonGenerator::FinishAdvance);
+}
+
+void ADungeonGenerator::FinishAdvance()
+{
+	bAdvancePending = false;
+
+	UGameFeedback::PlaySound2D(this, EFeedbackSound::LevelComplete);
+
+	if (CurrentLevel >= MaxLevels)
+	{
+		if (AZombieEscapeGameMode* GameMode = GetWorld()->GetAuthGameMode<AZombieEscapeGameMode>())
+		{
+			GameMode->OnRunWon();
+		}
+		return;
+	}
+	StartLevel(CurrentLevel + 1);
+}

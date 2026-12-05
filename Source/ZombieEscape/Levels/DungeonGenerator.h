@@ -1,0 +1,217 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Levels/DungeonLayout.h"
+#include "DungeonGenerator.generated.h"
+
+class ADungeonRoom;
+class ALevelExitPortal;
+class ANavMeshBoundsVolume;
+class AZombieEscapeEnemyBase;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDungeonLevelStartedSignature, int32, LevelIndex, int32, Seed);
+
+/** A zombie type that can appear in combat rooms from MinLevel on. */
+USTRUCT(BlueprintType)
+struct ZOMBIEESCAPE_API FEnemySpawnEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawn")
+	TSubclassOf<AZombieEscapeEnemyBase> EnemyClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawn", meta = (ClampMin = "0"))
+	float Weight = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Spawn", meta = (ClampMin = "1"))
+	int32 MinLevel = 1;
+};
+
+/** What a room must spawn when the fight starts. */
+USTRUCT(BlueprintType)
+struct ZOMBIEESCAPE_API FEnemySpawnRequest
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite, Category = "Spawn")
+	TSubclassOf<AZombieEscapeEnemyBase> EnemyClass;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Spawn")
+	float HealthMultiplier = 1.f;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Spawn")
+	float DamageMultiplier = 1.f;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Spawn")
+	float Scale = 1.f;
+};
+
+/**
+ * Builds and runs the dungeon: generates the grid layout from a seed, spawns one ADungeonRoom per cell,
+ * tracks visited rooms (minimap), scales difficulty per level and moves to the next level when the
+ * boss room's exit is used. Levels are regenerated in place, so the player keeps weapons, ammo and coins.
+ *
+ * Place one in the dungeon map (Tools/Python/setup_gameplay_assets.py creates /Game/Levels/L_Dungeon).
+ * The generator creates its own navigation bounds around the generated rooms (the navmesh is built at
+ * runtime, RuntimeGeneration=Dynamic), so the map doesn't need a NavMeshBoundsVolume.
+ *
+ * Seeds: bUseFixedSeed + FixedSeed, the command line (-DungeonSeed=123) or the console (DungeonSeed 123)
+ * repeat the same run. Each level uses RunSeed + level offset, so a run seed reproduces all its levels.
+ */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API ADungeonGenerator : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ADungeonGenerator();
+
+	/** Clears the current level and generates level LevelIndex (1-based) of the current run. */
+	UFUNCTION(BlueprintCallable, Category = "Dungeon")
+	void StartLevel(int32 LevelIndex);
+
+	/** Restarts the run from level 1 with a new run seed. */
+	UFUNCTION(BlueprintCallable, Category = "Dungeon")
+	void RestartWithSeed(int32 NewRunSeed);
+
+	/** Goes to the next level, or ends the run as a victory after the last one. Deferred to the next tick. */
+	UFUNCTION(BlueprintCallable, Category = "Dungeon")
+	void AdvanceToNextLevel();
+
+	/** Fills OutRequests with the enemies a room spawns, using the level's difficulty. Deterministic per room. */
+	void GetEnemiesForRoom(const FDungeonRoomData& Room, TArray<FEnemySpawnRequest>& OutRequests) const;
+
+	/** Debug: teleports the player to the centre of the first room of Type. */
+	bool TeleportPlayerToRoom(EDungeonRoomType Type);
+
+	void NotifyPlayerEnteredRoom(ADungeonRoom* Room);
+	void NotifyBossRoomCleared(ADungeonRoom* Room);
+
+	const FDungeonLayout& GetLayout() const { return Layout; }
+
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	int32 GetCurrentLevel() const { return CurrentLevel; }
+
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	int32 GetMaxLevels() const { return MaxLevels; }
+
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	int32 GetRunSeed() const { return RunSeed; }
+
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	int32 GetLevelSeed(int32 LevelIndex) const;
+
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	FIntPoint GetCurrentCell() const { return CurrentCell; }
+
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	bool IsRoomVisited(const FIntPoint& Cell) const { return VisitedCells.Contains(Cell); }
+
+	/** Visited, or next to a visited room through a (non-secret) door: shown on the minimap. */
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	bool IsRoomDiscovered(const FIntPoint& Cell) const;
+
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	FVector GetCellWorldLocation(const FIntPoint& Cell) const;
+
+	UPROPERTY(BlueprintAssignable, Category = "Dungeon")
+	FOnDungeonLevelStartedSignature OnLevelStarted;
+
+protected:
+	virtual void BeginPlay() override;
+
+	// --- Generation ---
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation")
+	FDungeonGenerationParams GenerationParams;
+
+	/** Side of every room in cm. Rooms are placed edge to edge. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation", meta = (ClampMin = "800"))
+	float RoomSize = 1600.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation")
+	bool bUseFixedSeed = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation", meta = (EditCondition = "bUseFixedSeed"))
+	int32 FixedSeed = 12345;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation", meta = (ClampMin = "1"))
+	int32 MaxLevels = 5;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	TSubclassOf<ADungeonRoom> DefaultRoomClass;
+
+	/** Optional per-type room Blueprints (layouts with props/cover). DefaultRoomClass is used otherwise. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	TMap<EDungeonRoomType, TSubclassOf<ADungeonRoom>> RoomClassOverrides;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	TSubclassOf<ALevelExitPortal> ExitPortalClass;
+
+	// --- Difficulty ---
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty")
+	TArray<FEnemySpawnEntry> EnemyTable;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty", meta = (ClampMin = "1"))
+	int32 BaseEnemiesPerRoom = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty", meta = (ClampMin = "0"))
+	float EnemiesPerLevel = 1.f;
+
+	/** Extra enemy every N doors away from the start. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty", meta = (ClampMin = "1"))
+	int32 DistancePerExtraEnemy = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty", meta = (ClampMin = "1"))
+	int32 MaxEnemiesPerRoom = 10;
+
+	/** Health multiplier added per level (level 1 = x1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty", meta = (ClampMin = "0"))
+	float HealthPerLevel = 0.15f;
+
+	/** Damage multiplier added per level (level 1 = x1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty", meta = (ClampMin = "0"))
+	float DamagePerLevel = 0.1f;
+
+	/** Boss of each level (index 0 = level 1). The last entry repeats if there are more levels than bosses. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Boss")
+	TArray<TSubclassOf<AZombieEscapeEnemyBase>> BossClasses;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Boss", meta = (ClampMin = "0.5"))
+	float BossScale = 1.f;
+
+	/** Extra health multiplier for bosses on top of the level's. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Boss", meta = (ClampMin = "0.1"))
+	float BossHealthMultiplier = 1.f;
+
+private:
+	void ClearLevel();
+	void SpawnRooms();
+	void MovePlayerToStart();
+	void UpdateNavigationBounds();
+	void FinishAdvance();
+	float GetHealthMultiplier() const { return 1.f + HealthPerLevel * (CurrentLevel - 1); }
+	float GetDamageMultiplier() const { return 1.f + DamagePerLevel * (CurrentLevel - 1); }
+
+	FDungeonLayout Layout;
+
+	UPROPERTY(Transient)
+	TMap<FIntPoint, TObjectPtr<ADungeonRoom>> Rooms;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ALevelExitPortal> ExitPortal;
+
+	/** Runtime nav bounds that wrap the current layout. */
+	UPROPERTY(Transient)
+	TObjectPtr<ANavMeshBoundsVolume> NavBounds;
+
+	TSet<FIntPoint> VisitedCells;
+	FIntPoint CurrentCell = FIntPoint::ZeroValue;
+	int32 CurrentLevel = 1;
+	int32 RunSeed = 0;
+	bool bAdvancePending = false;
+};

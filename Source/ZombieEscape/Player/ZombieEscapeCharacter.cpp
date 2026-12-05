@@ -1,0 +1,451 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Player/ZombieEscapeCharacter.h"
+
+#include "Animation/AnimInstance.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/HealthComponent.h"
+#include "Core/ZombieEscapeGameMode.h"
+#include "EnhancedInputComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputAction.h"
+#include "InputActionValue.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/GameFeedback.h"
+#include "Engine/StaticMesh.h"
+#include "Items/PickupBase.h"
+#include "Player/CameraFeedbackComponent.h"
+#include "Player/PlayerStatsComponent.h"
+#include "Weapons/WeaponBase.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Weapons/WeaponData.h"
+#include "Weapons/WeaponInventoryComponent.h"
+#include "ZombieEscape.h"
+
+namespace
+{
+	constexpr float AimInputThresholdSq = 0.2f * 0.2f;
+}
+
+AZombieEscapeCharacter::AZombieEscapeCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
+
+	// The camera never follows the character's rotation.
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationRoll = false;
+
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	Movement->bOrientRotationToMovement = true;
+	Movement->RotationRate = FRotator(0.f, 720.f, 0.f);
+	Movement->bConstrainToPlane = true;
+	Movement->bSnapToPlaneAtStart = true;
+	Movement->MaxWalkSpeed = 500.f;
+	Movement->BrakingDecelerationWalking = 2500.f;
+	Movement->GroundFriction = 10.f;
+
+	// POLYGON Explorer Kit characters, imported onto the UE4 mannequin skeleton by
+	// Tools/Python/setup_player_explorer.py, so they share the zombies' locomotion AnimBP.
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ExplorerMale(TEXT("/Game/Player/Meshes/SK_Explorer_Male_01.SK_Explorer_Male_01"));
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ExplorerFemale(TEXT("/Game/Player/Meshes/SK_Explorer_Female_01.SK_Explorer_Female_01"));
+
+	// The Explorer bodies are bald: hair and hats are separate pack meshes, modelled for Synty's SOC_head socket.
+	auto FindAttachment = [](const TCHAR* Name) -> UStaticMesh*
+	{
+		const FString Path = FString::Printf(TEXT("/Game/PolygonExplorers/Meshes/Character/Attachments/%s.%s"), Name, Name);
+		return ConstructorHelpers::FObjectFinderOptional<UStaticMesh>(*Path).Get();
+	};
+	// Each attachment: { mesh name, socket }.
+	auto MakeModel = [&](USkeletalMesh* BodyMesh, std::initializer_list<TPair<const TCHAR*, const TCHAR*>> AttachmentSpecs)
+	{
+		FPlayerModel Model;
+		Model.Mesh = BodyMesh;
+		for (const TPair<const TCHAR*, const TCHAR*>& Spec : AttachmentSpecs)
+		{
+			FPlayerAttachment Attachment;
+			Attachment.Mesh = FindAttachment(Spec.Key);
+			Attachment.Socket = Spec.Value;
+			Model.Attachments.Add(Attachment);
+		}
+		return Model;
+	};
+	PlayerModels = {
+		MakeModel(ExplorerMale.Object, {
+			{ TEXT("SM_Chr_Attach_Hair_Male_Hat_01"), TEXT("SOC_head") },
+			{ TEXT("SM_Chr_Attach_Hat_Male_01"), TEXT("SOC_head") },
+			{ TEXT("SM_Chr_Attach_Backpack_01"), TEXT("SOC_spine_03") } }),
+		MakeModel(ExplorerFemale.Object, {
+			{ TEXT("SM_Chr_Attach_Hair_Female_Hat_01"), TEXT("SOC_head") },
+			{ TEXT("SM_Chr_Attach_Hat_Female_01"), TEXT("SOC_head") } })
+	};
+	if (ExplorerMale.Succeeded())
+	{
+		GetMesh()->SetSkeletalMesh(ExplorerMale.Object);
+	}
+	GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -96.f)); // Mesh origin is at the feet.
+	GetMesh()->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); // Mesh faces +Y, actor faces +X.
+
+	static ConstructorHelpers::FClassFinder<UAnimInstance> PlayerAnimBlueprint(TEXT("/Game/PolygonCityZombies/EpicContent/Mannequin/Animations/ThirdPerson_AnimBP"));
+	if (PlayerAnimBlueprint.Succeeded())
+	{
+		GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		GetMesh()->SetAnimInstanceClass(PlayerAnimBlueprint.Class);
+	}
+
+	// Fixed overhead camera: absolute rotation so it never turns with the character.
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+	CameraBoom->SetupAttachment(RootComponent);
+	CameraBoom->SetUsingAbsoluteRotation(true);
+	// 55 deg pitch, camera ~15.2 m above the character (arm length = height / sin(55)).
+	CameraBoom->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
+	CameraBoom->TargetArmLength = 1850.f;
+	// The tilted camera sees ~6 m behind the player and ~9.5 m ahead: shift the framing 1.75 m south
+	// (world space, so it doesn't turn with the character) to balance it to ~7.7 m each way.
+	CameraBoom->TargetOffset = FVector(-175.f, 0.f, 0.f);
+	CameraBoom->bDoCollisionTest = false;
+	CameraBoom->bInheritPitch = false;
+	CameraBoom->bInheritYaw = false;
+	CameraBoom->bInheritRoll = false;
+	CameraBoom->bEnableCameraLag = false;
+
+	TopDownCameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
+	TopDownCameraComponent->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+	TopDownCameraComponent->bUsePawnControlRotation = false;
+	TopDownCameraComponent->SetFieldOfView(60.f);
+
+	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
+	HealthComponent->SetInvulnerabilityAfterHit(0.5f);
+
+	WeaponInventory = CreateDefaultSubobject<UWeaponInventoryComponent>(TEXT("WeaponInventory"));
+	PlayerStats = CreateDefaultSubobject<UPlayerStatsComponent>(TEXT("PlayerStats"));
+	CameraFeedback = CreateDefaultSubobject<UCameraFeedbackComponent>(TEXT("CameraFeedback"));
+
+	static ConstructorHelpers::FObjectFinder<UWeaponData> PistolAsset(TEXT("/Game/Weapons/Data/DA_Weapon_Pistol.DA_Weapon_Pistol"));
+	StartingWeapon = PistolAsset.Object;
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> MoveActionAsset(TEXT("/Game/Core/Input/IA_Move.IA_Move"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> AimActionAsset(TEXT("/Game/Core/Input/IA_Aim.IA_Aim"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> FireActionAsset(TEXT("/Game/Core/Input/IA_Fire.IA_Fire"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> SwitchWeaponActionAsset(TEXT("/Game/Core/Input/IA_SwitchWeapon.IA_SwitchWeapon"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> InteractActionAsset(TEXT("/Game/Core/Input/IA_Interact.IA_Interact"));
+	MoveAction = MoveActionAsset.Object;
+	AimAction = AimActionAsset.Object;
+	FireAction = FireActionAsset.Object;
+	SwitchWeaponAction = SwitchWeaponActionAsset.Object;
+	InteractAction = InteractActionAsset.Object;
+}
+
+void AZombieEscapeCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	ApplyPlayerModel();
+
+	HealthComponent->OnDeath.AddDynamic(this, &AZombieEscapeCharacter::HandleDeath);
+	HealthComponent->OnHealthChanged.AddDynamic(this, &AZombieEscapeCharacter::HandleHealthChanged);
+	CameraFeedback->SetSpringArm(CameraBoom);
+
+	UWeaponData* FirstWeapon = StartingWeapon;
+	if (FirstWeapon == nullptr)
+	{
+		// Fallback so the game stays playable before running Tools/Python/setup_gameplay_assets.py.
+		UE_LOG(LogZombieEscape, Warning, TEXT("StartingWeapon missing: using a built-in pistol."));
+		FirstWeapon = NewObject<UWeaponData>(this, TEXT("BuiltInPistol"));
+		FirstWeapon->DisplayName = NSLOCTEXT("Weapons", "BuiltInPistol", "Pistola");
+		FirstWeapon->Damage = 12.f;
+		FirstWeapon->FireRate = 4.f;
+		FirstWeapon->Range = 1200.f;
+		FirstWeapon->bInfiniteAmmo = true;
+		StartingWeapon = FirstWeapon;
+	}
+	WeaponInventory->AddWeapon(FirstWeapon);
+}
+
+void AZombieEscapeCharacter::ApplyPlayerModel()
+{
+	TArray<const FPlayerModel*> Valid;
+	for (const FPlayerModel& Model : PlayerModels)
+	{
+		if (Model.Mesh != nullptr)
+		{
+			Valid.Add(&Model);
+		}
+	}
+	if (Valid.Num() == 0)
+	{
+		return;
+	}
+
+	const int32 Index = bRandomPlayerModel ? FMath::RandRange(0, Valid.Num() - 1) : FMath::Clamp(PlayerModelIndex, 0, Valid.Num() - 1);
+	const FPlayerModel& Model = *Valid[Index];
+	if (GetMesh()->GetSkeletalMeshAsset() != Model.Mesh)
+	{
+		GetMesh()->SetSkeletalMesh(Model.Mesh);
+	}
+
+	for (UStaticMeshComponent* Old : AttachmentComponents)
+	{
+		if (Old != nullptr)
+		{
+			Old->DestroyComponent();
+		}
+	}
+	AttachmentComponents.Reset();
+
+	for (const FPlayerAttachment& Attachment : Model.Attachments)
+	{
+		if (Attachment.Mesh == nullptr)
+		{
+			continue;
+		}
+		if (!GetMesh()->DoesSocketExist(Attachment.Socket))
+		{
+			UE_LOG(LogZombieEscape, Warning, TEXT("Player attachment %s: socket '%s' not found on %s."),
+				*GetNameSafe(Attachment.Mesh), *Attachment.Socket.ToString(), *GetNameSafe(Model.Mesh));
+			continue;
+		}
+		UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(this);
+		Component->SetStaticMesh(Attachment.Mesh);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetCanEverAffectNavigation(false);
+		Component->SetupAttachment(GetMesh(), Attachment.Socket);
+		Component->SetRelativeTransform(Attachment.Offset);
+		Component->RegisterComponent();
+		AttachmentComponents.Add(Component);
+	}
+}
+
+void AZombieEscapeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (EnhancedInput == nullptr)
+	{
+		UE_LOG(LogZombieEscape, Error, TEXT("%s requires an EnhancedInputComponent (check DefaultInput.ini)."), *GetName());
+		return;
+	}
+
+	if (MoveAction)
+	{
+		EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AZombieEscapeCharacter::Move);
+	}
+	if (AimAction)
+	{
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Triggered, this, &AZombieEscapeCharacter::Aim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Completed, this, &AZombieEscapeCharacter::StopAim);
+		EnhancedInput->BindAction(AimAction, ETriggerEvent::Canceled, this, &AZombieEscapeCharacter::StopAim);
+	}
+	if (FireAction)
+	{
+		EnhancedInput->BindAction(FireAction, ETriggerEvent::Started, this, &AZombieEscapeCharacter::StartFire);
+		EnhancedInput->BindAction(FireAction, ETriggerEvent::Completed, this, &AZombieEscapeCharacter::StopFire);
+		EnhancedInput->BindAction(FireAction, ETriggerEvent::Canceled, this, &AZombieEscapeCharacter::StopFire);
+	}
+	if (SwitchWeaponAction)
+	{
+		EnhancedInput->BindAction(SwitchWeaponAction, ETriggerEvent::Started, this, &AZombieEscapeCharacter::OnSwitchWeapon);
+	}
+	if (InteractAction)
+	{
+		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &AZombieEscapeCharacter::OnInteract);
+	}
+}
+
+FVector AZombieEscapeCharacter::ScreenInputToWorld(const FVector2D& Input) const
+{
+	// Camera yaw is fixed, so screen up/right map to the boom's forward/right on the ground plane.
+	const FRotator CameraYaw(0.f, CameraBoom->GetComponentRotation().Yaw, 0.f);
+	const FVector Forward = FRotationMatrix(CameraYaw).GetUnitAxis(EAxis::X);
+	const FVector Right = FRotationMatrix(CameraYaw).GetUnitAxis(EAxis::Y);
+	return Forward * Input.Y + Right * Input.X;
+}
+
+void AZombieEscapeCharacter::Move(const FInputActionValue& Value)
+{
+	const FVector2D Input = Value.Get<FVector2D>();
+	// The movement component clamps the accumulated input to 1, so diagonals are not faster.
+	AddMovementInput(ScreenInputToWorld(Input));
+}
+
+void AZombieEscapeCharacter::Aim(const FInputActionValue& Value)
+{
+	AimInput = Value.Get<FVector2D>();
+}
+
+void AZombieEscapeCharacter::StopAim(const FInputActionValue& Value)
+{
+	AimInput = FVector2D::ZeroVector;
+}
+
+void AZombieEscapeCharacter::StartFire(const FInputActionValue& Value)
+{
+	bFireHeld = true;
+}
+
+void AZombieEscapeCharacter::StopFire(const FInputActionValue& Value)
+{
+	bFireHeld = false;
+}
+
+void AZombieEscapeCharacter::OnSwitchWeapon(const FInputActionValue& Value)
+{
+	if (!IsDead())
+	{
+		WeaponInventory->SwitchWeapon();
+	}
+}
+
+void AZombieEscapeCharacter::OnInteract(const FInputActionValue& Value)
+{
+	if (APickupBase* Pickup = GetInteractablePickup())
+	{
+		Pickup->TryPickup(this);
+	}
+}
+
+APickupBase* AZombieEscapeCharacter::GetInteractablePickup() const
+{
+	if (IsDead())
+	{
+		return nullptr;
+	}
+
+	TArray<AActor*> Overlapping;
+	GetOverlappingActors(Overlapping, APickupBase::StaticClass());
+
+	APickupBase* Nearest = nullptr;
+	float NearestDistSq = TNumericLimits<float>::Max();
+	for (AActor* Actor : Overlapping)
+	{
+		APickupBase* Pickup = Cast<APickupBase>(Actor);
+		if (Pickup == nullptr || Pickup->IsAutoPickup() || Pickup->IsActorBeingDestroyed())
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared2D(Pickup->GetActorLocation(), GetActorLocation());
+		if (DistSq < NearestDistSq)
+		{
+			NearestDistSq = DistSq;
+			Nearest = Pickup;
+		}
+	}
+	return Nearest;
+}
+
+void AZombieEscapeCharacter::AddCoins(int32 Amount)
+{
+	Coins = FMath::Max(0, Coins + Amount);
+	OnCoinsChanged.Broadcast(Coins);
+
+	if (Amount > 0)
+	{
+		if (AZombieEscapeGameMode* GameMode = GetWorld()->GetAuthGameMode<AZombieEscapeGameMode>())
+		{
+			GameMode->NotifyCoinsCollected(Amount);
+		}
+	}
+}
+
+FVector AZombieEscapeCharacter::GetAimDirection() const
+{
+	if (AimInput.SizeSquared() < AimInputThresholdSq)
+	{
+		return FVector::ZeroVector;
+	}
+	return ScreenInputToWorld(AimInput).GetSafeNormal2D();
+}
+
+bool AZombieEscapeCharacter::IsDead() const
+{
+	return HealthComponent != nullptr && HealthComponent->IsDead();
+}
+
+void AZombieEscapeCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (IsDead())
+	{
+		return;
+	}
+
+	UpdateFacing(DeltaSeconds);
+	UpdateFiring();
+}
+
+void AZombieEscapeCharacter::UpdateFacing(float DeltaSeconds)
+{
+	const FVector AimDirection = GetAimDirection();
+	const bool bAiming = !AimDirection.IsNearlyZero();
+
+	// While aiming the body faces the aim direction; otherwise it faces where it walks.
+	GetCharacterMovement()->bOrientRotationToMovement = !bAiming;
+
+	if (bAiming)
+	{
+		const FRotator Target(0.f, AimDirection.Rotation().Yaw, 0.f);
+		SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Target, DeltaSeconds, AimTurnRate));
+	}
+}
+
+void AZombieEscapeCharacter::UpdateFiring()
+{
+	const FVector AimDirection = GetAimDirection();
+	const bool bWantsToFire = bFireHeld || (bFireWhileAiming && !AimDirection.IsNearlyZero());
+	if (!bWantsToFire)
+	{
+		return;
+	}
+
+	// The weapon owns cadence and ammo; holding fire with an empty weapon simply does nothing.
+	const FVector Direction = AimDirection.IsNearlyZero() ? GetActorForwardVector() : AimDirection;
+	if (WeaponInventory->FireActiveWeapon(Direction))
+	{
+		const AWeaponBase* Weapon = WeaponInventory->GetActiveWeapon();
+		const UWeaponData* Data = Weapon ? Weapon->GetWeaponData() : nullptr;
+		CameraFeedback->AddRecoil(Direction, Data ? Data->RecoilStrength : 1.f);
+	}
+}
+
+void AZombieEscapeCharacter::HandleHealthChanged(UHealthComponent* ChangedComponent, float CurrentHealth, float MaxHealth, float Delta)
+{
+	if (Delta < 0.f)
+	{
+		CameraFeedback->AddTrauma(FMath::Clamp(-Delta / 30.f, 0.2f, 0.6f));
+		UGameFeedback::PlaySound2D(this, EFeedbackSound::PlayerHurt);
+	}
+}
+
+void AZombieEscapeCharacter::HandleDeath(UHealthComponent* DeadComponent, AActor* Killer)
+{
+	AimInput = FVector2D::ZeroVector;
+	bFireHeld = false;
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		DisableInput(PC);
+	}
+
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	// Provisional death feedback: ragdoll.
+	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
+	GetMesh()->SetSimulatePhysics(true);
+
+	if (AZombieEscapeGameMode* GameMode = GetWorld()->GetAuthGameMode<AZombieEscapeGameMode>())
+	{
+		GameMode->OnPlayerDied(GetController());
+	}
+}

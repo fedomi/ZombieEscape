@@ -1,0 +1,260 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Items/Pickups.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Core/CombatLibrary.h"
+#include "Core/HealthComponent.h"
+#include "Core/ZombieEscapeGameMode.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Player/ZombieEscapeCharacter.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Items/PassiveItemData.h"
+#include "Player/PlayerStatsComponent.h"
+#include "Weapons/WeaponData.h"
+#include "Weapons/WeaponInventoryComponent.h"
+
+// ---------------------------------------------------------------------------
+// Weapon
+// ---------------------------------------------------------------------------
+
+AWeaponPickup::AWeaponPickup()
+{
+	bAutoPickup = false;
+	PickupDelay = 0.f;
+	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 20.f));
+}
+
+void AWeaponPickup::SetWeaponData(UWeaponData* InData, int32 InAmmo)
+{
+	WeaponData = InData;
+	Ammo = InAmmo;
+	RefreshVisuals();
+}
+
+void AWeaponPickup::BeginPlay()
+{
+	if (WeaponData == nullptr)
+	{
+		if (const AZombieEscapeGameMode* GameMode = GetWorld()->GetAuthGameMode<AZombieEscapeGameMode>())
+		{
+			WeaponData = GameMode->GetRandomLootWeapon();
+		}
+	}
+	RefreshVisuals();
+
+	Super::BeginPlay();
+
+	if (WeaponData == nullptr)
+	{
+		Destroy();
+	}
+}
+
+void AWeaponPickup::RefreshVisuals()
+{
+	if (WeaponData == nullptr)
+	{
+		return;
+	}
+	if (WeaponData->Mesh != nullptr)
+	{
+		Mesh->SetStaticMesh(WeaponData->Mesh);
+	}
+	// Floor pickups are shown a bit bigger than in the hand so they read from the top-down camera.
+	Mesh->SetRelativeScale3D(WeaponData->MeshScale * 1.5f);
+	SetMeshColor(WeaponData->Color);
+}
+
+FText AWeaponPickup::GetPromptText() const
+{
+	return WeaponData ? WeaponData->DisplayName : FText::GetEmpty();
+}
+
+bool AWeaponPickup::ApplyPickup(AZombieEscapeCharacter* Character)
+{
+	UWeaponInventoryComponent* Inventory = Character->GetWeaponInventory();
+	return WeaponData != nullptr && Inventory != nullptr && Inventory->AddWeapon(WeaponData, Ammo) != nullptr;
+}
+
+// ---------------------------------------------------------------------------
+// Ammo
+// ---------------------------------------------------------------------------
+
+AAmmoPickup::AAmmoPickup()
+{
+	Mesh->SetRelativeScale3D(FVector(0.35f, 0.25f, 0.2f));
+}
+
+void AAmmoPickup::BeginPlay()
+{
+	Super::BeginPlay();
+	SetMeshColor(FLinearColor(0.35f, 0.55f, 0.15f));
+}
+
+FText AAmmoPickup::GetPromptText() const
+{
+	return NSLOCTEXT("Pickup", "Ammo", "Municion");
+}
+
+bool AAmmoPickup::ApplyPickup(AZombieEscapeCharacter* Character)
+{
+	UWeaponInventoryComponent* Inventory = Character->GetWeaponInventory();
+	return Inventory != nullptr && Inventory->AddAmmoFraction(AmmoFraction) > 0;
+}
+
+// ---------------------------------------------------------------------------
+// Coin
+// ---------------------------------------------------------------------------
+
+ACoinPickup::ACoinPickup()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (CylinderMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CylinderMesh.Object);
+	}
+	// Coin standing on its edge so the spin is visible from above.
+	Mesh->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.05f));
+	Mesh->SetRelativeRotation(FRotator(0.f, 0.f, 90.f));
+	SpinSpeed = 180.f;
+}
+
+void ACoinPickup::BeginPlay()
+{
+	Super::BeginPlay();
+	SetMeshColor(FLinearColor(1.f, 0.75f, 0.05f));
+}
+
+bool ACoinPickup::ApplyPickup(AZombieEscapeCharacter* Character)
+{
+	Character->AddCoins(Value);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Health
+// ---------------------------------------------------------------------------
+
+AHealthPickup::AHealthPickup()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(SphereMesh.Object);
+	}
+	Mesh->SetRelativeScale3D(FVector(0.3f));
+}
+
+void AHealthPickup::BeginPlay()
+{
+	Super::BeginPlay();
+	SetMeshColor(FLinearColor(0.9f, 0.1f, 0.15f));
+}
+
+FText AHealthPickup::GetPromptText() const
+{
+	return NSLOCTEXT("Pickup", "Health", "Botiquin");
+}
+
+bool AHealthPickup::ApplyPickup(AZombieEscapeCharacter* Character)
+{
+	UHealthComponent* Health = Character->GetHealthComponent();
+	return Health != nullptr && Health->Heal(HealAmount) > 0.f;
+}
+
+// ---------------------------------------------------------------------------
+// Passive item
+// ---------------------------------------------------------------------------
+
+APassiveItemPickup::APassiveItemPickup()
+{
+	bAutoPickup = false;
+	PickupDelay = 0.f;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(SphereMesh.Object);
+	}
+	Mesh->SetRelativeScale3D(FVector(0.35f));
+	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
+
+	Pedestal = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Pedestal"));
+	Pedestal->SetupAttachment(RootComponent);
+	Pedestal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Pedestal->SetCanEverAffectNavigation(false);
+	Pedestal->SetRelativeScale3D(FVector(0.6f, 0.6f, 0.5f));
+	Pedestal->SetRelativeLocation(FVector(0.f, 0.f, -25.f));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (CylinderMesh.Succeeded())
+	{
+		Pedestal->SetStaticMesh(CylinderMesh.Object);
+	}
+}
+
+void APassiveItemPickup::SetItemData(UPassiveItemData* InItem)
+{
+	Item = InItem;
+	RefreshVisuals();
+}
+
+void APassiveItemPickup::BeginPlay()
+{
+	if (Item == nullptr)
+	{
+		if (const AZombieEscapeGameMode* GameMode = GetWorld()->GetAuthGameMode<AZombieEscapeGameMode>())
+		{
+			Item = GameMode->GetRandomPassiveItem();
+		}
+	}
+	RefreshVisuals();
+
+	Super::BeginPlay();
+
+	UCombatLibrary::TintMesh(Pedestal, FLinearColor(0.15f, 0.14f, 0.13f));
+	if (Item == nullptr)
+	{
+		Destroy();
+	}
+}
+
+void APassiveItemPickup::RefreshVisuals()
+{
+	if (Item == nullptr)
+	{
+		return;
+	}
+	if (Item->Mesh != nullptr)
+	{
+		Mesh->SetStaticMesh(Item->Mesh);
+	}
+	SetMeshColor(Item->Color);
+}
+
+int32 APassiveItemPickup::GetDefaultShopPrice() const
+{
+	return Item ? Item->Price : 15;
+}
+
+FText APassiveItemPickup::GetPromptText() const
+{
+	return Item ? Item->DisplayName : FText::GetEmpty();
+}
+
+FText APassiveItemPickup::GetDescription() const
+{
+	return Item ? Item->Description : FText::GetEmpty();
+}
+
+bool APassiveItemPickup::ApplyPickup(AZombieEscapeCharacter* Character)
+{
+	UPlayerStatsComponent* Stats = Character->GetPlayerStats();
+	if (Item == nullptr || Stats == nullptr)
+	{
+		return false;
+	}
+	Stats->AddPassiveItem(Item);
+	return true;
+}

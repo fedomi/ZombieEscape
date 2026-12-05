@@ -1,0 +1,157 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Levels/DungeonLayout.h"
+#include "DungeonRoom.generated.h"
+
+class ADungeonGenerator;
+class AZombieEscapeEnemyBase;
+class UBoxComponent;
+class UHealthComponent;
+class UMaterialInterface;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+UENUM(BlueprintType)
+enum class EDungeonRoomState : uint8
+{
+	/** Player hasn't entered yet. */
+	Dormant,
+	/** Doors closed, enemies alive. */
+	Fighting,
+	/** Nothing left to do; doors open. */
+	Cleared
+};
+
+/**
+ * Square room of the dungeon, all the same size, with a door gap in the middle of each side.
+ * Geometry is built from scaled cubes when the room is initialised: sides without a neighbour get
+ * a wall in the gap, connected sides get a door that closes while fighting.
+ * Blueprint subclasses can add props/cover; enemies spawn at random points inside the room.
+ */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API ADungeonRoom : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ADungeonRoom();
+
+	/** Called by the generator after a deferred spawn, before BeginPlay. */
+	void InitializeRoom(ADungeonGenerator* InGenerator, const FDungeonRoomData& InData, int32 InLevelIndex, float InRoomSize);
+
+	UFUNCTION(BlueprintPure, Category = "Room")
+	const FDungeonRoomData& GetRoomData() const { return RoomData; }
+
+	UFUNCTION(BlueprintPure, Category = "Room")
+	EDungeonRoomState GetRoomState() const { return State; }
+
+	UFUNCTION(BlueprintPure, Category = "Room")
+	int32 GetAliveEnemyCount() const { return AliveEnemies.Num(); }
+
+	/** Destroys enemies spawned by this room (used when the level is regenerated). */
+	void CleanupSpawnedActors();
+
+	static FLinearColor GetRoomTypeColor(EDungeonRoomType Type);
+
+protected:
+	virtual void BeginPlay() override;
+
+	UFUNCTION()
+	void OnInteriorBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+		UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+
+	UFUNCTION()
+	void HandleEnemyDied(AZombieEscapeEnemyBase* Enemy, AActor* Killer);
+
+	/** Player stepped fully inside the room. */
+	virtual void OnPlayerEntered(APawn* Player);
+
+	virtual void StartFight(APawn* Player);
+	virtual void OnRoomCleared();
+
+	/** Spawns the room's fixed content (treasure, shop, secret stash...). */
+	virtual void SpawnRoomContent();
+
+	/** Shop: two passive items and a weapon or consumable, bought with coins. */
+	virtual void SpawnShop();
+
+	void SetDoorsClosed(bool bClosed);
+
+	/** Random floor point inside the room, at least MinDistanceFromPlayer away from Player. */
+	FVector GetRandomSpawnPoint(const APawn* Player, float MinDistanceFromPlayer) const;
+
+	AActor* SpawnPickup(TSubclassOf<AActor> PickupClass, const FVector& Location);
+
+	// --- Layout ---
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	float WallHeight = 250.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	float WallThickness = 40.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	float DoorWidth = 320.f;
+
+	/** The player must be this far past the doorway before the room triggers (avoids closing doors on them). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	float TriggerInset = 160.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	TObjectPtr<UStaticMesh> CubeMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	TObjectPtr<UMaterialInterface> FloorMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	FLinearColor WallColor = FLinearColor(0.18f, 0.17f, 0.16f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	FLinearColor DoorColor = FLinearColor(0.45f, 0.08f, 0.05f);
+
+	// --- Rewards ---
+
+	/** Chance of a reward appearing in the centre when a combat room is cleared. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Rewards", meta = (ClampMin = "0", ClampMax = "1"))
+	float ClearRewardChance = 0.4f;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Room")
+	FDungeonRoomData RoomData;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Room")
+	EDungeonRoomState State = EDungeonRoomState::Dormant;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Room")
+	int32 LevelIndex = 1;
+
+	float RoomSize = 1600.f;
+
+	TWeakObjectPtr<ADungeonGenerator> Generator;
+
+private:
+	void BuildGeometry();
+	UStaticMeshComponent* AddBox(const FName& Name, const FVector& Center, const FVector& Size, const FLinearColor& Color,
+		bool bAffectsNavigation = true, bool bCollision = true);
+
+	UPROPERTY(VisibleAnywhere, Category = "Room")
+	TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY(VisibleAnywhere, Category = "Room")
+	TObjectPtr<UBoxComponent> InteriorTrigger;
+
+	/** Door blockers on connected sides (null where there is no door). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Doors;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AZombieEscapeEnemyBase>> AliveEnemies;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AActor>> SpawnedActors;
+
+	bool bGeometryBuilt = false;
+};

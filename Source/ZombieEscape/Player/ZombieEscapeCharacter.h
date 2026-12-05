@@ -1,0 +1,193 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "ZombieEscapeCharacter.generated.h"
+
+class UCameraComponent;
+class USpringArmComponent;
+class UHealthComponent;
+class UInputAction;
+class UWeaponInventoryComponent;
+class UPlayerStatsComponent;
+class UCameraFeedbackComponent;
+class UWeaponData;
+class APickupBase;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+/** Static mesh piece (hair, hat, backpack...) attached to a socket of the player model. */
+USTRUCT(BlueprintType)
+struct ZOMBIEESCAPE_API FPlayerAttachment
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model")
+	TObjectPtr<UStaticMesh> Mesh;
+
+	/** Synty sockets on the UE4 mannequin skeleton: SOC_head, SOC_head_b, SOC_spine_03_b (back)... */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model")
+	FName Socket = TEXT("SOC_head");
+
+	/** Optional fine adjustment relative to the socket. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model")
+	FTransform Offset;
+};
+
+/** A selectable player look: body mesh plus its attachments. */
+USTRUCT(BlueprintType)
+struct ZOMBIEESCAPE_API FPlayerModel
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model")
+	TObjectPtr<USkeletalMesh> Mesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Model")
+	TArray<FPlayerAttachment> Attachments;
+};
+struct FInputActionValue;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCoinsChangedSignature, int32, Coins);
+
+/**
+ * Player character: fixed overhead camera, 8-direction movement and an aim direction that is
+ * independent from movement (arrow keys / ABXY / right stick). Aiming fires the active weapon continuously.
+ */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API AZombieEscapeCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AZombieEscapeCharacter();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	/** World-space aim direction, or zero when the player is not aiming. */
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	FVector GetAimDirection() const;
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	bool IsAiming() const { return !GetAimDirection().IsNearlyZero(); }
+
+	UFUNCTION(BlueprintPure, Category = "Health")
+	bool IsDead() const;
+
+	/** Nearest weapon (non-auto) pickup the player is standing on, if any. */
+	UFUNCTION(BlueprintPure, Category = "Items")
+	APickupBase* GetInteractablePickup() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Items")
+	void AddCoins(int32 Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Items")
+	int32 GetCoins() const { return Coins; }
+
+	UPROPERTY(BlueprintAssignable, Category = "Items")
+	FOnCoinsChangedSignature OnCoinsChanged;
+
+	FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const { return TopDownCameraComponent; }
+	FORCEINLINE USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
+	FORCEINLINE UHealthComponent* GetHealthComponent() const { return HealthComponent; }
+	FORCEINLINE UWeaponInventoryComponent* GetWeaponInventory() const { return WeaponInventory; }
+	FORCEINLINE UPlayerStatsComponent* GetPlayerStats() const { return PlayerStats; }
+	FORCEINLINE UCameraFeedbackComponent* GetCameraFeedback() const { return CameraFeedback; }
+
+protected:
+	virtual void BeginPlay() override;
+
+	/** Converts a 2D screen-space input (X = right, Y = up) into a world direction for the fixed camera. */
+	FVector ScreenInputToWorld(const FVector2D& Input) const;
+
+	UFUNCTION()
+	void HandleDeath(UHealthComponent* DeadComponent, AActor* Killer);
+
+	UFUNCTION()
+	void HandleHealthChanged(UHealthComponent* ChangedComponent, float CurrentHealth, float MaxHealth, float Delta);
+
+	// --- Input ---
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> AimAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> FireAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> SwitchWeaponAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	/** When true, holding an aim direction shoots continuously (twin-stick style). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+	bool bFireWhileAiming = true;
+
+	/** Turn speed (degrees/second) used to face the aim direction. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float AimTurnRate = 1440.f;
+
+	/** Weapon given at the start of a run. A built-in pistol is used if the asset is missing. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
+	TObjectPtr<UWeaponData> StartingWeapon;
+
+	// --- Model ---
+
+	/** Available player models (POLYGON Explorer Kit male and female) with their hair/hat attachments. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model")
+	TArray<FPlayerModel> PlayerModels;
+
+	/** Model used when bRandomPlayerModel is false (0 = male, 1 = female). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model", meta = (ClampMin = "0"))
+	int32 PlayerModelIndex = 0;
+
+	/** Pick a random model at the start of every run. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Model")
+	bool bRandomPlayerModel = false;
+
+	void ApplyPlayerModel();
+
+	/** Components created for the current model's attachments. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> AttachmentComponents;
+
+private:
+	void Move(const FInputActionValue& Value);
+	void Aim(const FInputActionValue& Value);
+	void StopAim(const FInputActionValue& Value);
+	void StartFire(const FInputActionValue& Value);
+	void StopFire(const FInputActionValue& Value);
+	void OnSwitchWeapon(const FInputActionValue& Value);
+	void OnInteract(const FInputActionValue& Value);
+
+	void UpdateFacing(float DeltaSeconds);
+	void UpdateFiring();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<USpringArmComponent> CameraBoom;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UCameraComponent> TopDownCameraComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Health", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UHealthComponent> HealthComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UWeaponInventoryComponent> WeaponInventory;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Stats", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UPlayerStatsComponent> PlayerStats;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UCameraFeedbackComponent> CameraFeedback;
+
+	FVector2D AimInput = FVector2D::ZeroVector;
+	bool bFireHeld = false;
+	int32 Coins = 0;
+};
