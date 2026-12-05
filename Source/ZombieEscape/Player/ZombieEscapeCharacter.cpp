@@ -20,6 +20,7 @@
 #include "Engine/StaticMesh.h"
 #include "Items/PickupBase.h"
 #include "Player/CameraFeedbackComponent.h"
+#include "Player/PlayerAnimInstance.h"
 #include "Player/PlayerStatsComponent.h"
 #include "Weapons/WeaponBase.h"
 #include "UObject/ConstructorHelpers.h"
@@ -94,12 +95,9 @@ AZombieEscapeCharacter::AZombieEscapeCharacter()
 	GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -96.f)); // Mesh origin is at the feet.
 	GetMesh()->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); // Mesh faces +Y, actor faces +X.
 
-	static ConstructorHelpers::FClassFinder<UAnimInstance> PlayerAnimBlueprint(TEXT("/Game/PolygonCityZombies/EpicContent/Mannequin/Animations/ThirdPerson_AnimBP"));
-	if (PlayerAnimBlueprint.Succeeded())
-	{
-		GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
-		GetMesh()->SetAnimInstanceClass(PlayerAnimBlueprint.Class);
-	}
+	// Native animation: legs follow the movement direction while the body faces the aim.
+	GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	GetMesh()->SetAnimInstanceClass(UPlayerAnimInstance::StaticClass());
 
 	// Fixed overhead camera: absolute rotation so it never turns with the character.
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));

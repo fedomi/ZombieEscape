@@ -10,7 +10,6 @@ Cómo escribir una tarea:
 
 ## Pendientes
 
-- [ ] Animar las piernas del personaje correctamente, según se mueva hacia adelante, hacia atrás o hacia los lados.
 - [ ] Importar y utilizar assets localizados en /Content/Kenney/ para poblar las habitaciones. Son environment props mayormente, de paredes, puertas, árboles, etc. Utiliza los assets de /kenney_mini-forest_1.0/ para el primer nivel, y los de /kenney_graveyard_kit_5.0/ para el segundo. Utiliza los assets de /kenney_modular-dungeon-kit_1.0/ para las paredes de cada habitación en todos los niveles.
 - [ ] La cámara no seguirá al personaje, sino que apuntará al centro de la habitación en curso. Cuando se cambie de habitación, la camará hará un movimiento rápido hacia su nueva posición.
 
@@ -27,3 +26,4 @@ Cómo escribir una tarea:
 
 - Fases 0 a 6 del plan técnico (ver `Docs/TDD-00.md`), salvo el balance y el perfilado en hardware real.
 - Objetos pasivos ajustados a la lista de diseño (botas, chaleco, cargador, gatillo, mira, balas huecas, vacuna, imán, adrenalina, placa de la suerte). Nuevas estadísticas de munición máxima, inmunidad al veneno, imán, vida al matar a un jefe y probabilidad de armas raras; las armas tienen rareza (Lanzallamas y Rifle tóxico son raras). Tests `ZombieEscape.Items.*`.
+- Piernas del jugador animadas según la dirección de movimiento: `UPlayerAnimInstance` (C++, sin Animation Blueprint) mezcla las cuatro carreras del Animation Starter Pack (adelante, atrás, izquierda, derecha) solo en las piernas, y el resto del cuerpo sigue con la animación de antes. Test `ZombieEscape.Player.LegAnimations`.
