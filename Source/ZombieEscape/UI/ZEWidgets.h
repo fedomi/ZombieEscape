@@ -60,6 +60,11 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> PromptText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> PromptDescription;
+	/** Semi-transparent background behind the prompt and the item description; hidden while there is no prompt. */
+	UPROPERTY(Transient) TObjectPtr<UBorder> PromptPanel;
+
+	UPROPERTY(EditDefaultsOnly, Category = "HUD")
+	FLinearColor PromptBackgroundColor = FLinearColor(0.f, 0.f, 0.f, 0.6f);
 	UPROPERTY(Transient) TObjectPtr<UVerticalBox> BossPanel;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> BossName;
 	UPROPERTY(Transient) TObjectPtr<UProgressBar> BossBar;

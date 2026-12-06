@@ -274,7 +274,9 @@ void UZEGameHUDWidget::BuildTree()
 	PromptBox->AddChildToVerticalBox(PromptText)->SetHorizontalAlignment(HAlign_Center);
 	PromptDescription = MakeText(WidgetTree, FText::GetEmpty(), 14, FLinearColor(0.8f, 0.8f, 0.8f), ETextJustify::Center);
 	PromptBox->AddChildToVerticalBox(PromptDescription)->SetHorizontalAlignment(HAlign_Center);
-	AddToCanvas(Canvas, PromptBox, FAnchors(0.5f, 1.f), FVector2D(0.5f, 1.f), FVector2D(0.f, -90.f));
+	PromptPanel = MakePanel(WidgetTree, PromptBox, PromptBackgroundColor, FMargin(16.f, 8.f));
+	PromptPanel->SetVisibility(ESlateVisibility::Collapsed);
+	AddToCanvas(Canvas, PromptPanel, FAnchors(0.5f, 1.f), FVector2D(0.5f, 1.f), FVector2D(0.f, -90.f));
 }
 
 void UZEGameHUDWidget::RefreshItems(const UPlayerStatsComponent* Stats)
@@ -370,6 +372,8 @@ void UZEGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			PromptText->SetText(Gen ? Gen->GetLockedDoorPrompt(Player) : FText::GetEmpty());
 			PromptDescription->SetText(FText::GetEmpty());
 		}
+		PromptPanel->SetVisibility(PromptText->GetText().IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		PromptDescription->SetVisibility(PromptDescription->GetText().IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
 
 	FlashAlpha = FMath::FInterpTo(FlashAlpha, 0.f, InDeltaTime, 6.f);
