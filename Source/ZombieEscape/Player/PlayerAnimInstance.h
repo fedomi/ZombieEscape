@@ -14,8 +14,10 @@ class UPlayerAnimInstance;
 /**
  * Worker-thread side of UPlayerAnimInstance: builds the pose without an anim graph.
  *   Base layer: the idle/walk/run blend space, by speed (whole body).
- *   Leg layer:  four directional jogs blended by the movement angle relative to the facing,
- *               copied over the legs only, so the arms keep holding the weapon.
+ *   Leg layer:  directional jogs blended by the movement angle relative to the facing, copied over
+ *               the legs only, so the arms keep holding the weapon. Running forward keeps the base
+ *               run's legs; the jogs fade in towards the sides and the back. Their cycle follows the
+ *               base cycle (left foot plants aligned) so the feet stay in step while blending.
  *   Arm layer:  while firing a one-handed weapon, the weapon arm takes the raised aim pose. Its root
  *               bone is oriented in component space, so the arm points forward whatever the torso does.
  */
@@ -43,8 +45,11 @@ private:
 	/** The two blend space samples around Speed (1D, linear). */
 	void GetBaseSamples(FBaseSample& OutA, FBaseSample& OutB) const;
 
-	/** The two directional jogs around Direction, and the weight of the first one. */
-	void GetLegSamples(const UAnimSequence*& OutA, const UAnimSequence*& OutB, float& OutWeightA) const;
+	/**
+	 * The two directional jogs around Direction and the weight of the first one. OutBaseShare is the part
+	 * that belongs to the base run (forward with bForwardUsesBaseLocomotion): the jogs cover the rest.
+	 */
+	void GetLegSamples(const UAnimSequence*& OutA, const UAnimSequence*& OutB, float& OutWeightA, float& OutBaseShare) const;
 
 	void SampleAt(const UAnimSequence* Animation, float NormalizedTime, FPoseContext& OutPose) const;
 	void RefreshMasks(const FBoneContainer& Bones);
@@ -63,7 +68,10 @@ private:
 	TObjectPtr<const UAnimSequence> ArmRaisedPose;
 	FName ArmRootBone;
 	float ArmWeight = 0.f;
-	float LegAnimSpeed = 375.f;
+	bool bForwardUsesBaseLocomotion = true;
+	float BaseLeftFootPlant = 0.93f;
+	float JogLeftFootPlant = 0.f;
+	int32 JogCyclesPerLoop = 2;
 	float LegBlendInSpeed = 150.f;
 	float Speed = 0.f;
 	float Direction = 0.f;
@@ -123,9 +131,21 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Legs")
 	TArray<FName> LegRootBones;
 
-	/** Speed in cm/s at which the jog animations play at rate 1 (feet don't slide). */
+	/** Running forward, the legs keep the base run (standard stride); JogForward is used otherwise. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Legs")
+	bool bForwardUsesBaseLocomotion = true;
+
+	/** Normalized time of the left foot plant in the base walk/run cycle. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Legs", meta = (ClampMin = "0", ClampMax = "1"))
+	float BaseLeftFootPlant = 0.93f;
+
+	/** Normalized time of a left foot plant in the jog animations. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Legs", meta = (ClampMin = "0", ClampMax = "1"))
+	float JogLeftFootPlant = 0.f;
+
+	/** Full gait cycles (left + right step) in one loop of the jog animations. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Legs", meta = (ClampMin = "1"))
-	float LegAnimSpeed = 375.f;
+	int32 JogCyclesPerLoop = 2;
 
 	/** Speed in cm/s at which the legs are fully driven by the directional jog (below, they fade to idle). */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Legs", meta = (ClampMin = "1"))

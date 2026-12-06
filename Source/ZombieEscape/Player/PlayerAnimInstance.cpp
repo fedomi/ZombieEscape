@@ -120,7 +120,10 @@ void FPlayerAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float De
 	}
 	ArmRaisedPose = Instance->ArmRaisedPose;
 	ArmWeight = Instance->ArmWeight;
-	LegAnimSpeed = Instance->LegAnimSpeed;
+	bForwardUsesBaseLocomotion = Instance->bForwardUsesBaseLocomotion;
+	BaseLeftFootPlant = Instance->BaseLeftFootPlant;
+	JogLeftFootPlant = Instance->JogLeftFootPlant;
+	JogCyclesPerLoop = Instance->JogCyclesPerLoop;
 	LegBlendInSpeed = Instance->LegBlendInSpeed;
 	Speed = Instance->Speed;
 	Direction = Instance->Direction;
@@ -135,13 +138,9 @@ void FPlayerAnimInstanceProxy::Update(float DeltaSeconds)
 		+ (B.Animation ? B.Weight * B.RateScale / GetLength(B.Animation) : 0.f);
 	BasePhase = WrapPhase(BasePhase + BaseRate * DeltaSeconds);
 
-	// Leg layer: the jogs are synchronized cycles, so one normalized time keeps the feet in step while blending.
-	const UAnimSequence* LegA = nullptr;
-	const UAnimSequence* LegB = nullptr;
-	float WeightA = 1.f;
-	GetLegSamples(LegA, LegB, WeightA);
-	const float LegLength = FMath::Lerp(GetLength(LegB), GetLength(LegA), WeightA);
-	LegPhase = WrapPhase(LegPhase + (Speed / LegAnimSpeed) / LegLength * DeltaSeconds);
+	// Leg layer: the jogs (synchronized with each other) follow the base cycle, left foot plants aligned,
+	// so blending them with the base legs never crosses the feet.
+	LegPhase = WrapPhase(JogLeftFootPlant + (BasePhase - BaseLeftFootPlant) / FMath::Max(1, JogCyclesPerLoop));
 
 	// Arm layer: the aim pose's own idle cycle (breathing).
 	ArmPhase = WrapPhase(ArmPhase + DeltaSeconds / GetLength(ArmRaisedPose));
@@ -173,11 +172,12 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	}
 
 	// Directional legs on top.
-	const float LegWeight = FMath::Clamp(Speed / LegBlendInSpeed, 0.f, 1.f);
 	const UAnimSequence* LegA = nullptr;
 	const UAnimSequence* LegB = nullptr;
 	float WeightA = 1.f;
-	GetLegSamples(LegA, LegB, WeightA);
+	float BaseShare = 0.f;
+	GetLegSamples(LegA, LegB, WeightA, BaseShare);
+	const float LegWeight = FMath::Clamp(Speed / LegBlendInSpeed, 0.f, 1.f) * (1.f - BaseShare);
 	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
 	RefreshMasks(Bones);
 	if (LegWeight <= 0.f || LegA == nullptr)
@@ -301,7 +301,8 @@ void FPlayerAnimInstanceProxy::GetBaseSamples(FBaseSample& OutA, FBaseSample& Ou
 	}
 }
 
-void FPlayerAnimInstanceProxy::GetLegSamples(const UAnimSequence*& OutA, const UAnimSequence*& OutB, float& OutWeightA) const
+void FPlayerAnimInstanceProxy::GetLegSamples(const UAnimSequence*& OutA, const UAnimSequence*& OutB, float& OutWeightA,
+	float& OutBaseShare) const
 {
 	// Forward 0, right 90, backward 180, left 270: the two neighbours of the angle, linearly.
 	const UAnimSequence* Cardinals[4] = { JogForward, JogRight, JogBackward, JogLeft };
@@ -313,6 +314,17 @@ void FPlayerAnimInstanceProxy::GetLegSamples(const UAnimSequence*& OutA, const U
 	OutA = Cardinals[Lower];
 	OutB = Cardinals[Upper];
 	OutWeightA = 1.f - Alpha;
+	OutBaseShare = 0.f;
+
+	// Forward belongs to the base run: its share fades the jog layer out instead of blending JogForward in.
+	if (bForwardUsesBaseLocomotion && (Lower == 0 || Upper == 0))
+	{
+		OutBaseShare = (Lower == 0) ? OutWeightA : Alpha;
+		OutA = (Lower == 0) ? OutB : OutA;
+		OutB = nullptr;
+		OutWeightA = 1.f;
+		return;
+	}
 	if (OutA == nullptr)
 	{
 		OutA = OutB;
