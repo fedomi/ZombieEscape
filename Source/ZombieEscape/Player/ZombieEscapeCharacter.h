@@ -74,6 +74,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool IsAiming() const { return !GetAimDirection().IsNearlyZero(); }
 
+	/** True while the player wants to shoot (fire held, or aiming with fire-while-aiming), even between shots. */
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	bool WantsToFire() const;
+
 	UFUNCTION(BlueprintPure, Category = "Health")
 	bool IsDead() const;
 

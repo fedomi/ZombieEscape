@@ -58,6 +58,8 @@ WEAPONS = [
         "projectile_speed": 1800.0, "projectile_radius": 10.0,
         "infinite_ammo": True, "max_ammo": 1,
         "can_drop": False,
+        # One-handed: the player raises the arm while firing it.
+        "raise_arm_when_firing": True,
         "color": unreal.LinearColor(1.0, 0.85, 0.3, 1.0),
         # Real mesh (POLYGON Explorer revolver) assigned by setup_player_explorer.py: keep its scale at 1.
         "mesh_scale": unreal.Vector(1.0, 1.0, 1.0),

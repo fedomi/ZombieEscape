@@ -6,6 +6,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Misc/AutomationTest.h"
 #include "Player/PlayerAnimInstance.h"
+#include "Weapons/WeaponData.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -81,6 +82,57 @@ bool FPlayerLegAnimationTest::RunTest(const FString& Parameters)
 				FMath::RadiansToDegrees(Rotations[I].AngularDistance(Rotations[J])) > 2.f);
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerArmRaiseTest, "ZombieEscape.Player.ArmRaise",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FPlayerArmRaiseTest::RunTest(const FString& Parameters)
+{
+	const UPlayerAnimInstance* Defaults = GetDefault<UPlayerAnimInstance>();
+	if (!TestNotNull(TEXT("Arm raised pose assigned"), Defaults->ArmRaisedPose.Get()))
+	{
+		return false;
+	}
+
+	// Only the pistol raises the arm.
+	const UWeaponData* Pistol = LoadObject<UWeaponData>(nullptr, TEXT("/Game/Weapons/Data/DA_Weapon_Pistol.DA_Weapon_Pistol"));
+	const UWeaponData* Shotgun = LoadObject<UWeaponData>(nullptr, TEXT("/Game/Weapons/Data/DA_Weapon_Shotgun.DA_Weapon_Shotgun"));
+	if (TestNotNull(TEXT("Pistol data"), Pistol))
+	{
+		TestTrue(TEXT("Pistol raises the arm"), Pistol->bRaiseArmWhenFiring);
+	}
+	if (TestNotNull(TEXT("Shotgun data"), Shotgun))
+	{
+		TestFalse(TEXT("Shotgun does not raise the arm"), Shotgun->bRaiseArmWhenFiring);
+	}
+
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Player/Meshes/SK_Explorer_Male_01.SK_Explorer_Male_01"));
+	if (!TestNotNull(TEXT("Player mesh"), Mesh))
+	{
+		return false;
+	}
+
+	FMemMark Mark(FMemStack::Get());
+	const FReferenceSkeleton& RefSkeleton = Mesh->GetRefSkeleton();
+	TArray<FBoneIndexType> Required;
+	for (int32 Index = 0; Index < RefSkeleton.GetNum(); ++Index)
+	{
+		Required.Add(FBoneIndexType(Index));
+	}
+	const FBoneContainer Bones(Required, UE::Anim::FCurveFilterSettings(), *Mesh);
+
+	// The aim pose must lift the upper arm well away from the reference pose on the player's skeleton.
+	const int32 UpperArm = RefSkeleton.FindBoneIndex(TEXT("upperarm_r"));
+	TestTrue(TEXT("Arm root bone exists"), RefSkeleton.FindBoneIndex(Defaults->ArmRootBone) != INDEX_NONE);
+	if (!TestTrue(TEXT("upperarm_r exists"), UpperArm != INDEX_NONE))
+	{
+		return false;
+	}
+	const FQuat Raised = SampleBoneRotation(Defaults->ArmRaisedPose, Bones, UpperArm, 0.0);
+	const FQuat Reference = RefSkeleton.GetRefBonePose()[UpperArm].GetRotation();
+	TestTrue(TEXT("Aim pose lifts the arm"), FMath::RadiansToDegrees(Raised.AngularDistance(Reference)) > 20.f);
 	return true;
 }
 

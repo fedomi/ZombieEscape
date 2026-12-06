@@ -6,7 +6,11 @@
 #include "Animation/BlendSpace.h"
 #include "AnimationRuntime.h"
 #include "GameFramework/Pawn.h"
+#include "Player/ZombieEscapeCharacter.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Weapons/WeaponBase.h"
+#include "Weapons/WeaponData.h"
+#include "Weapons/WeaponInventoryComponent.h"
 
 namespace
 {
@@ -33,11 +37,13 @@ UPlayerAnimInstance::UPlayerAnimInstance()
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> Backward(TEXT("/Game/AnimStarterPack/Jog_Bwd_Rifle.Jog_Bwd_Rifle"));
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> Left(TEXT("/Game/AnimStarterPack/Jog_Lt_Rifle.Jog_Lt_Rifle"));
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> Right(TEXT("/Game/AnimStarterPack/Jog_Rt_Rifle.Jog_Rt_Rifle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> PistolAim(TEXT("/Game/AnimStarterPack/Idle_Pistol.Idle_Pistol"));
 	BaseLocomotion = IdleRun.Object;
 	JogForward = Forward.Object;
 	JogBackward = Backward.Object;
 	JogLeft = Left.Object;
 	JogRight = Right.Object;
+	ArmRaisedPose = PistolAim.Object;
 
 	LegRootBones = { TEXT("thigh_l"), TEXT("thigh_r") };
 }
@@ -45,6 +51,11 @@ UPlayerAnimInstance::UPlayerAnimInstance()
 void UPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
+
+	const float TargetArmWeight = ShouldRaiseArm() ? 1.f : 0.f;
+	ArmWeight = ArmBlendTime > 0.f
+		? FMath::FInterpConstantTo(ArmWeight, TargetArmWeight, DeltaSeconds, 1.f / ArmBlendTime)
+		: TargetArmWeight;
 
 	const APawn* Pawn = TryGetPawnOwner();
 	if (Pawn == nullptr)
@@ -62,6 +73,19 @@ void UPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		const FVector Local = Pawn->GetActorRotation().UnrotateVector(Velocity);
 		Direction = FMath::RadiansToDegrees(FMath::Atan2(Local.Y, Local.X));
 	}
+}
+
+bool UPlayerAnimInstance::ShouldRaiseArm() const
+{
+	const AZombieEscapeCharacter* Character = Cast<AZombieEscapeCharacter>(TryGetPawnOwner());
+	if (Character == nullptr || Character->IsDead() || !Character->WantsToFire())
+	{
+		return false;
+	}
+	const UWeaponInventoryComponent* Inventory = Character->GetWeaponInventory();
+	const AWeaponBase* Weapon = Inventory ? Inventory->GetActiveWeapon() : nullptr;
+	const UWeaponData* Data = Weapon ? Weapon->GetWeaponData() : nullptr;
+	return Data != nullptr && Data->bRaiseArmWhenFiring;
 }
 
 FAnimInstanceProxy* UPlayerAnimInstance::CreateAnimInstanceProxy()
@@ -88,11 +112,14 @@ void FPlayerAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float De
 	JogBackward = Instance->JogBackward;
 	JogLeft = Instance->JogLeft;
 	JogRight = Instance->JogRight;
-	if (LegRootBones != Instance->LegRootBones)
+	if (LegRootBones != Instance->LegRootBones || ArmRootBone != Instance->ArmRootBone)
 	{
 		LegRootBones = Instance->LegRootBones;
-		LegMaskSerial = MAX_uint16; // Rebuild the mask.
+		ArmRootBone = Instance->ArmRootBone;
+		MaskSerial = MAX_uint16; // Rebuild the masks.
 	}
+	ArmRaisedPose = Instance->ArmRaisedPose;
+	ArmWeight = Instance->ArmWeight;
 	LegAnimSpeed = Instance->LegAnimSpeed;
 	LegBlendInSpeed = Instance->LegBlendInSpeed;
 	Speed = Instance->Speed;
@@ -115,6 +142,9 @@ void FPlayerAnimInstanceProxy::Update(float DeltaSeconds)
 	GetLegSamples(LegA, LegB, WeightA);
 	const float LegLength = FMath::Lerp(GetLength(LegB), GetLength(LegA), WeightA);
 	LegPhase = WrapPhase(LegPhase + (Speed / LegAnimSpeed) / LegLength * DeltaSeconds);
+
+	// Arm layer: the aim pose's own idle cycle (breathing).
+	ArmPhase = WrapPhase(ArmPhase + DeltaSeconds / GetLength(ArmRaisedPose));
 }
 
 bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
@@ -148,8 +178,11 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	const UAnimSequence* LegB = nullptr;
 	float WeightA = 1.f;
 	GetLegSamples(LegA, LegB, WeightA);
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	RefreshMasks(Bones);
 	if (LegWeight <= 0.f || LegA == nullptr)
 	{
+		ApplyArmLayer(Output);
 		return true;
 	}
 
@@ -168,8 +201,6 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 		SampleAt(LegA, LegPhase, Legs);
 	}
 
-	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
-	RefreshLegMask(Bones);
 	for (const FCompactPoseBoneIndex Index : Output.Pose.ForEachBoneIndex())
 	{
 		if (LegMask.IsValidIndex(Index.GetInt()) && LegMask[Index.GetInt()])
@@ -177,7 +208,49 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 			Output.Pose[Index].Blend(Output.Pose[Index], Legs.Pose[Index], LegWeight);
 		}
 	}
+
+	ApplyArmLayer(Output);
 	return true;
+}
+
+void FPlayerAnimInstanceProxy::ApplyArmLayer(FPoseContext& Output)
+{
+	if (ArmWeight <= 0.f || ArmRaisedPose == nullptr)
+	{
+		return;
+	}
+
+	FPoseContext Arm(this);
+	SampleAt(ArmRaisedPose, ArmPhase, Arm);
+
+	// Root of the arm: same component-space rotation as in the aim pose, so the arm points forward
+	// even when the base animation leans or twists the spine.
+	FCSPose<FCompactPose> OutputCS;
+	FCSPose<FCompactPose> ArmCS;
+	OutputCS.InitPose(Output.Pose);
+	ArmCS.InitPose(Arm.Pose);
+
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	for (const FCompactPoseBoneIndex Index : Output.Pose.ForEachBoneIndex())
+	{
+		if (!ArmMask.IsValidIndex(Index.GetInt()) || !ArmMask[Index.GetInt()])
+		{
+			continue;
+		}
+		const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Index);
+		const bool bIsChainRoot = Parent.GetInt() == INDEX_NONE || !ArmMask[Parent.GetInt()];
+		if (bIsChainRoot && Parent.GetInt() != INDEX_NONE)
+		{
+			const FQuat ParentRotation = OutputCS.GetComponentSpaceTransform(Parent).GetRotation();
+			const FQuat TargetRotation = ParentRotation.Inverse() * ArmCS.GetComponentSpaceTransform(Index).GetRotation();
+			FTransform& Bone = Output.Pose[Index];
+			Bone.SetRotation(FQuat::Slerp(Bone.GetRotation(), TargetRotation, ArmWeight).GetNormalized());
+		}
+		else
+		{
+			Output.Pose[Index].Blend(Output.Pose[Index], Arm.Pose[Index], ArmWeight);
+		}
+	}
 }
 
 void FPlayerAnimInstanceProxy::GetBaseSamples(FBaseSample& OutA, FBaseSample& OutB) const
@@ -258,23 +331,28 @@ void FPlayerAnimInstanceProxy::SampleAt(const UAnimSequence* Animation, float No
 	Animation->GetAnimationPose(PoseData, FAnimExtractContext(double(NormalizedTime * Animation->GetPlayLength())));
 }
 
-void FPlayerAnimInstanceProxy::RefreshLegMask(const FBoneContainer& Bones)
+void FPlayerAnimInstanceProxy::RefreshMasks(const FBoneContainer& Bones)
 {
-	if (LegMaskSerial == Bones.GetSerialNumber() && LegMask.Num() == Bones.GetCompactPoseNumBones())
+	if (MaskSerial == Bones.GetSerialNumber() && LegMask.Num() == Bones.GetCompactPoseNumBones())
 	{
 		return;
 	}
-	LegMaskSerial = Bones.GetSerialNumber();
+	MaskSerial = Bones.GetSerialNumber();
+	BuildChainMask(Bones, LegRootBones, LegMask);
+	BuildChainMask(Bones, { ArmRootBone }, ArmMask);
+}
 
+void FPlayerAnimInstanceProxy::BuildChainMask(const FBoneContainer& Bones, const TArray<FName>& RootNames, TArray<bool>& OutMask)
+{
 	// Compact pose bones are sorted parents first, so a bone inherits its parent's flag.
 	const FReferenceSkeleton& RefSkeleton = Bones.GetReferenceSkeleton();
 	const int32 NumBones = Bones.GetCompactPoseNumBones();
-	LegMask.Init(false, NumBones);
+	OutMask.Init(false, NumBones);
 	for (int32 Index = 0; Index < NumBones; ++Index)
 	{
 		const FCompactPoseBoneIndex CompactIndex(Index);
 		const FName BoneName = RefSkeleton.GetBoneName(Bones.MakeMeshPoseIndex(CompactIndex).GetInt());
 		const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(CompactIndex);
-		LegMask[Index] = LegRootBones.Contains(BoneName) || (Parent.GetInt() != INDEX_NONE && LegMask[Parent.GetInt()]);
+		OutMask[Index] = RootNames.Contains(BoneName) || (Parent.GetInt() != INDEX_NONE && OutMask[Parent.GetInt()]);
 	}
 }

@@ -124,6 +124,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	TObjectPtr<USoundBase> FireSound;
 
+	/** The player holds the arm up (one-handed aim pose) while firing this weapon. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	bool bRaiseArmWhenFiring = false;
+
 	/** Camera kick per shot (1 = pistol). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation", meta = (ClampMin = "0"))
 	float RecoilStrength = 1.f;

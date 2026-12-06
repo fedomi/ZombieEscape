@@ -396,14 +396,18 @@ void AZombieEscapeCharacter::UpdateFacing(float DeltaSeconds)
 	}
 }
 
+bool AZombieEscapeCharacter::WantsToFire() const
+{
+	return bFireHeld || (bFireWhileAiming && IsAiming());
+}
+
 void AZombieEscapeCharacter::UpdateFiring()
 {
-	const FVector AimDirection = GetAimDirection();
-	const bool bWantsToFire = bFireHeld || (bFireWhileAiming && !AimDirection.IsNearlyZero());
-	if (!bWantsToFire)
+	if (!WantsToFire())
 	{
 		return;
 	}
+	const FVector AimDirection = GetAimDirection();
 
 	// The weapon owns cadence and ammo; holding fire with an empty weapon simply does nothing.
 	const FVector Direction = AimDirection.IsNearlyZero() ? GetActorForwardVector() : AimDirection;

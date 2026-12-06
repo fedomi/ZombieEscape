@@ -16,6 +16,8 @@ class UPlayerAnimInstance;
  *   Base layer: the idle/walk/run blend space, by speed (whole body).
  *   Leg layer:  four directional jogs blended by the movement angle relative to the facing,
  *               copied over the legs only, so the arms keep holding the weapon.
+ *   Arm layer:  while firing a one-handed weapon, the weapon arm takes the raised aim pose. Its root
+ *               bone is oriented in component space, so the arm points forward whatever the torso does.
  */
 USTRUCT()
 struct FPlayerAnimInstanceProxy : public FAnimInstanceProxy
@@ -45,7 +47,11 @@ private:
 	void GetLegSamples(const UAnimSequence*& OutA, const UAnimSequence*& OutB, float& OutWeightA) const;
 
 	void SampleAt(const UAnimSequence* Animation, float NormalizedTime, FPoseContext& OutPose) const;
-	void RefreshLegMask(const FBoneContainer& Bones);
+	void RefreshMasks(const FBoneContainer& Bones);
+	void ApplyArmLayer(FPoseContext& Output);
+
+	/** Per compact bone: whether it is one of RootNames or below one of them. */
+	static void BuildChainMask(const FBoneContainer& Bones, const TArray<FName>& RootNames, TArray<bool>& OutMask);
 
 	// Copied from the instance on the game thread.
 	TObjectPtr<const UBlendSpace> BaseLocomotion;
@@ -54,6 +60,9 @@ private:
 	TObjectPtr<const UAnimSequence> JogLeft;
 	TObjectPtr<const UAnimSequence> JogRight;
 	TArray<FName> LegRootBones;
+	TObjectPtr<const UAnimSequence> ArmRaisedPose;
+	FName ArmRootBone;
+	float ArmWeight = 0.f;
 	float LegAnimSpeed = 375.f;
 	float LegBlendInSpeed = 150.f;
 	float Speed = 0.f;
@@ -62,8 +71,10 @@ private:
 	// Worker thread state.
 	float BasePhase = 0.f;
 	float LegPhase = 0.f;
+	float ArmPhase = 0.f;
 	TArray<bool> LegMask;
-	uint16 LegMaskSerial = MAX_uint16;
+	TArray<bool> ArmMask;
+	uint16 MaskSerial = MAX_uint16;
 };
 
 /**
@@ -87,6 +98,10 @@ public:
 	/** Movement angle relative to the facing in degrees: 0 forward, 90 right, -90 left, +-180 backward. */
 	UFUNCTION(BlueprintPure, Category = "Animation")
 	float GetMoveDirection() const { return Direction; }
+
+	/** 0-1 blend of the raised weapon arm (1 while firing a weapon with bRaiseArmWhenFiring). */
+	UFUNCTION(BlueprintPure, Category = "Animation")
+	float GetArmRaiseWeight() const { return ArmWeight; }
 
 	/** Idle / walk / run by speed, for the whole body. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation")
@@ -116,12 +131,28 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Legs", meta = (ClampMin = "1"))
 	float LegBlendInSpeed = 150.f;
 
+	/** Pose with the weapon arm raised and pointing forward. Only the ArmRootBone chain is used. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm")
+	TObjectPtr<UAnimSequence> ArmRaisedPose;
+
+	/** First bone of the weapon arm (the weapon hangs from the right hand). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm")
+	FName ArmRootBone = TEXT("clavicle_r");
+
+	/** Seconds to raise or lower the arm. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm", meta = (ClampMin = "0"))
+	float ArmBlendTime = 0.1f;
+
 protected:
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
 private:
+	/** Whether the owner is firing a weapon that raises the arm. */
+	bool ShouldRaiseArm() const;
+
 	float Speed = 0.f;
 	float Direction = 0.f;
+	float ArmWeight = 0.f;
 };
