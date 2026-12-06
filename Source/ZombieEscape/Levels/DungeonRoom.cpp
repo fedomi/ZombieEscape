@@ -11,6 +11,7 @@
 #include "Enemies/ZombieEscapeEnemyBase.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
 #include "Core/GameFeedback.h"
 #include "Items/PassiveItemData.h"
 #include "Items/Pickups.h"
@@ -41,6 +42,10 @@ ADungeonRoom::ADungeonRoom()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	CubeMesh = Cube.Object;
+
+	// Created by Tools/Python/setup_toon_style.py.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FloorMat(TEXT("/Game/Art/Materials/M_RoomFloor.M_RoomFloor"));
+	FloorMaterial = FloorMat.Object;
 
 	Doors.SetNum(DungeonDirection::Count);
 	DoorClosedVisuals.SetNum(DungeonDirection::Count);
@@ -99,11 +104,15 @@ void ADungeonRoom::BuildGeometry()
 	const float Half = RoomSize * 0.5f;
 
 	// Floor: top face at Z = 0.
-	UStaticMeshComponent* Floor = AddBox(TEXT("Floor"), FVector(0.f, 0.f, -10.f), FVector(RoomSize, RoomSize, 20.f),
-		GetRoomTypeColor(RoomData.Type));
+	// Combat rooms take the theme's floor colour; special rooms show their type colour.
+	const FLinearColor FloorColor = (RoomData.Type == EDungeonRoomType::Combat && Theme != nullptr)
+		? Theme->FloorColor
+		: GetRoomTypeColor(RoomData.Type) * SpecialFloorBrightness;
+	UStaticMeshComponent* Floor = AddBox(TEXT("Floor"), FVector(0.f, 0.f, -10.f), FVector(RoomSize, RoomSize, 20.f), FloorColor);
 	if (FloorMaterial != nullptr)
 	{
 		Floor->SetMaterial(0, FloorMaterial);
+		UCombatLibrary::TintMesh(Floor, FloorColor);
 	}
 
 	const float SegmentLength = (RoomSize - DoorWidth) * 0.5f;

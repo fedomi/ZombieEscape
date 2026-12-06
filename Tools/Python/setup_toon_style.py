@@ -3,7 +3,8 @@ Last Descent - toon (cel) shading look for /Game/Levels/L_Dungeon.
 
 Builds a post-process material that flattens the lighting into a few bands and can make the surface colours
 pastel or more vivid, then sets the dungeon map up for it: no shadows, no Lumen GI/reflections, no AO or vignette, softer
-bloom, exposure still locked (see fix_dungeon_lighting.py).
+bloom, exposure still locked (see fix_dungeon_lighting.py). It also creates M_RoomFloor (flat colour with a "Color"
+parameter, tinted by ADungeonRoom) and gives each room theme a vivid floor colour for its combat rooms.
 
 How the material works (HDR scene colour, before tonemapping):
     light   = luminance(SceneColor) / luminance(DiffuseColor)     # lighting received by the pixel
@@ -35,6 +36,17 @@ PARAMS = {
     "PastelAmount": 0.0,     # How much every colour is lifted towards white (pastel).
     "Desaturation": -0.4,    # Saturation removed; negative values make colours more vivid.
     "Brightness": 0.9,       # Final multiplier.
+}
+
+# Room floor: material tinted per room, and combat-room floor colour of each theme (linear colour).
+FLOOR_MATERIAL_PATH = "/Game/Art/Materials"
+FLOOR_MATERIAL_NAME = "M_RoomFloor"
+FLOOR_ROUGHNESS = 0.9
+THEME_PATH = "/Game/Levels/Themes"
+THEME_FLOOR_COLORS = {
+    "DA_Theme_Forest": (0.08, 0.18, 0.05),     # Grass green.
+    "DA_Theme_Graveyard": (0.14, 0.11, 0.20),  # Dusk violet.
+    "DA_Theme_Dungeon": (0.24, 0.15, 0.08),    # Warm sandstone.
 }
 
 # Map post-process (inside the existing unbound volume).
@@ -181,6 +193,35 @@ def build_instance(material):
     return instance
 
 
+def build_floor_material():
+    # Only created once: ADungeonRoom's class default keeps it loaded (rooted), and rebuilding a rooted
+    # material's graph from a commandlet asserts. Delete the asset to rebuild it.
+    path = "%s/%s" % (FLOOR_MATERIAL_PATH, FLOOR_MATERIAL_NAME)
+    if eal.does_asset_exist(path):
+        return
+    material = asset_tools.create_asset(FLOOR_MATERIAL_NAME, FLOOR_MATERIAL_PATH, unreal.Material, unreal.MaterialFactoryNew())
+    color = mel.create_material_expression(material, unreal.MaterialExpressionVectorParameter, -400, 0)
+    color.set_editor_property("parameter_name", "Color")
+    color.set_editor_property("default_value", unreal.LinearColor(0.5, 0.5, 0.5, 1.0))
+    mel.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    roughness = mel.create_material_expression(material, unreal.MaterialExpressionConstant, -400, 200)
+    roughness.set_editor_property("r", FLOOR_ROUGHNESS)
+    mel.connect_material_property(roughness, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(material)
+    eal.save_loaded_asset(material)
+
+
+def set_theme_floor_colors():
+    for name, (r, g, b) in THEME_FLOOR_COLORS.items():
+        path = "%s/%s" % (THEME_PATH, name)
+        if not eal.does_asset_exist(path):
+            unreal.log_warning("[LD Toon] Missing theme %s (run setup_kenney_assets.py)" % path)
+            continue
+        theme = eal.load_asset(path)
+        theme.set_editor_property("floor_color", unreal.LinearColor(r, g, b, 1.0))
+        eal.save_loaded_asset(theme)
+
+
 def setup_map(instance):
     unreal.EditorLevelLibrary.load_level(MAP)
     volume = None
@@ -218,6 +259,8 @@ def setup_map(instance):
 def main():
     material = build_material()
     instance = build_instance(material)
+    build_floor_material()
+    set_theme_floor_colors()
     setup_map(instance)
     unreal.log_warning("[LD Toon] Toon style applied to %s" % MAP)
 

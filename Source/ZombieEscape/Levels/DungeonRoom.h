@@ -109,8 +109,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	TObjectPtr<UStaticMesh> CubeMesh;
 
+	/** Floor material, tinted through its "Color" vector parameter (M_RoomFloor by default). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	TObjectPtr<UMaterialInterface> FloorMaterial;
+
+	/** Special rooms (start, boss, shop...) tint the floor with their type colour times this. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry", meta = (ClampMin = "0"))
+	float SpecialFloorBrightness = 0.6f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	FLinearColor WallColor = FLinearColor(0.18f, 0.17f, 0.16f);

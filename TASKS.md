@@ -31,3 +31,4 @@ Cómo escribir una tarea:
 - Piernas al correr hacia delante con la animación estándar (`ThirdPersonRun`): las carreras del Animation Starter Pack solo se mezclan hacia los lados y hacia atrás, sincronizadas con el ciclo del cuerpo (apoyo del pie izquierdo alineado).
 - Estilo toon: post-proceso `M_PP_Toon` (3 niveles de luz planos y colores pastel, ajustable en `MI_PP_Toon`) y `L_Dungeon` sin sombras, sin Lumen, sin AO ni viñeteado (`setup_toon_style.py`).
 - Estilo toon con colores más vivos: sin aclarado pastel y con más saturación (`PastelAmount` 0, `Desaturation` -0,4, `Brightness` 0,9).
+- Suelo de colores vivos: nuevo material `M_RoomFloor` (el cubo usaba la rejilla del motor y el tinte por tipo de sala no se veía). Las salas de combate usan el color de suelo de su tema (`FloorColor`: bosque verde, cementerio violeta, mazmorra arena) y las especiales su color de tipo (`SpecialFloorBrightness`).

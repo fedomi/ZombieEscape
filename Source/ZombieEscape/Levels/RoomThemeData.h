@@ -60,4 +60,8 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Props")
 	TArray<FRoomPropEntry> Props;
+
+	/** Floor colour of the combat rooms (special rooms keep their type colour). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Floor")
+	FLinearColor FloorColor = FLinearColor(0.5f, 0.45f, 0.38f);
 };
