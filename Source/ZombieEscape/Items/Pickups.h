@@ -83,7 +83,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "1"))
 	int32 Value = 1;
 
-	/** Unlit (glowing) material so coins read at a glance over the toon-shaded rooms. Tinted with CoinColor. */
+	/** Unlit (glowing) material so coins read at a glance over the toon-shaded rooms. Tinted per slot. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
 	TObjectPtr<UMaterialInterface> CoinMaterial;
 
@@ -91,9 +91,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
 	FLinearColor CoinColor = FLinearColor(1.5f, 1.2f, 0.f);
 
+	/** Colour of the embossed star (the mesh's second material slot): darker, so it stands out on the coin. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	FLinearColor StarColor = FLinearColor(0.9f, 0.3f, 0.f);
+
 	/** Degrees the coin leans from lying flat (90 = on its edge). It spins around the vertical axis. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0", ClampMax = "90"))
 	float CoinTilt = 30.f;
+
+	/** Uniform size multiplier of the coin mesh (1 = 25 cm wide). Bigger reads better from the top-down camera. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.1"))
+	float CoinScale = 1.6f;
 };
 
 /** Restores health. */

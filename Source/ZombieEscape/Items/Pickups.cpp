@@ -158,11 +158,20 @@ void ACoinPickup::BeginPlay()
 	Super::BeginPlay();
 	// Tilted towards the sky: spinning around the vertical axis, the face stays readable from the top-down camera.
 	Mesh->SetRelativeRotation(FRotator(0.f, 0.f, CoinTilt));
+	Mesh->SetRelativeScale3D(Mesh->GetRelativeScale3D() * CoinScale);
+	// Slot 0 is the coin; the Blender model has a slot 1 for the embossed star, tinted apart so it reads by colour.
 	if (CoinMaterial != nullptr)
 	{
-		Mesh->SetMaterial(0, CoinMaterial);
+		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+		{
+			Mesh->SetMaterial(Slot, CoinMaterial);
+		}
 	}
 	SetMeshColor(CoinColor);
+	if (Mesh->GetNumMaterials() > 1)
+	{
+		UCombatLibrary::TintMesh(Mesh, StarColor, 1);
+	}
 }
 
 bool ACoinPickup::ApplyPickup(AZombieEscapeCharacter* Character)

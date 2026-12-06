@@ -2,7 +2,7 @@
 Last Descent - coin mesh made in Blender.
 
 Imports SourceArt/Coin/SM_Coin.fbx (25 cm wide, rim and an embossed star on both faces, lying flat, pivot in the
-centre) to /Game/Art/Coin/SM_Coin, with M_CoinGlow on its slot and no collision (pickups overlap through
+centre; slot 0 = coin, slot 1 = star) to /Game/Art/Coin/SM_Coin, with M_CoinGlow on both slots and no collision (pickups overlap through
 their sphere). ACoinPickup stands it on its edge and tints it. Run setup_coin_material.py first.
 
 Run headless:
