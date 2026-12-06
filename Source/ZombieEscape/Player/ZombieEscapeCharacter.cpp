@@ -10,6 +10,8 @@
 #include "Core/ZombieEscapeGameMode.h"
 #include "EnhancedInputComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Levels/DungeonGenerator.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -103,6 +105,8 @@ AZombieEscapeCharacter::AZombieEscapeCharacter()
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->SetUsingAbsoluteRotation(true);
+	// Absolute location too: UpdateCamera places it over the current room.
+	CameraBoom->SetUsingAbsoluteLocation(true);
 	// 55 deg pitch, camera ~15.2 m above the character (arm length = height / sin(55)).
 	CameraBoom->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
 	CameraBoom->TargetArmLength = 1850.f;
@@ -151,6 +155,13 @@ void AZombieEscapeCharacter::BeginPlay()
 	HealthComponent->OnDeath.AddDynamic(this, &AZombieEscapeCharacter::HandleDeath);
 	HealthComponent->OnHealthChanged.AddDynamic(this, &AZombieEscapeCharacter::HandleHealthChanged);
 	CameraFeedback->SetSpringArm(CameraBoom);
+
+	for (TActorIterator<ADungeonGenerator> It(GetWorld()); It; ++It)
+	{
+		DungeonGenerator = *It;
+		break;
+	}
+	UpdateCamera(0.f);
 
 	UWeaponData* FirstWeapon = StartingWeapon;
 	if (FirstWeapon == nullptr)
@@ -372,6 +383,8 @@ void AZombieEscapeCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	UpdateCamera(DeltaSeconds);
+
 	if (IsDead())
 	{
 		return;
@@ -379,6 +392,39 @@ void AZombieEscapeCharacter::Tick(float DeltaSeconds)
 
 	UpdateFacing(DeltaSeconds);
 	UpdateFiring();
+}
+
+void AZombieEscapeCharacter::UpdateCamera(float DeltaSeconds)
+{
+	const ADungeonGenerator* Generator = DungeonGenerator.Get();
+	if (!bFrameCurrentRoom || Generator == nullptr)
+	{
+		// No dungeon (test maps): follow the character as before.
+		CameraBoom->SetWorldLocation(GetActorLocation());
+		return;
+	}
+
+	// Same height above the floor as when the boom was attached to the character.
+	const FVector RoomCenter = Generator->GetCellWorldLocation(Generator->GetCurrentCell());
+	const FVector Target(RoomCenter.X, RoomCenter.Y, GetActorLocation().Z);
+
+	if (!bCameraPlaced)
+	{
+		bCameraPlaced = true;
+		CameraMoveStart = CameraMoveTarget = Target;
+		CameraMoveElapsed = RoomCameraMoveTime;
+	}
+	else if (!Target.Equals(CameraMoveTarget, 1.f))
+	{
+		// New room: start a quick move from wherever the camera is now.
+		CameraMoveStart = CameraBoom->GetComponentLocation();
+		CameraMoveTarget = Target;
+		CameraMoveElapsed = 0.f;
+	}
+
+	CameraMoveElapsed += DeltaSeconds;
+	const float Alpha = RoomCameraMoveTime > 0.f ? FMath::Clamp(CameraMoveElapsed / RoomCameraMoveTime, 0.f, 1.f) : 1.f;
+	CameraBoom->SetWorldLocation(FMath::InterpEaseOut(CameraMoveStart, CameraMoveTarget, Alpha, 2.f));
 }
 
 void AZombieEscapeCharacter::UpdateFacing(float DeltaSeconds)

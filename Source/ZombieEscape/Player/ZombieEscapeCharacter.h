@@ -17,6 +17,7 @@ class UWeaponData;
 class APickupBase;
 class UStaticMesh;
 class UStaticMeshComponent;
+class ADungeonGenerator;
 
 /** Static mesh piece (hair, hat, backpack...) attached to a socket of the player model. */
 USTRUCT(BlueprintType)
@@ -137,6 +138,14 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
 	float AimTurnRate = 1440.f;
 
+	/** The camera frames the centre of the current dungeon room instead of following the character. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bFrameCurrentRoom = true;
+
+	/** Seconds the camera takes to move to the next room (ease out). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
+	float RoomCameraMoveTime = 0.35f;
+
 	/** Weapon given at the start of a run. A built-in pistol is used if the asset is missing. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	TObjectPtr<UWeaponData> StartingWeapon;
@@ -172,6 +181,17 @@ private:
 
 	void UpdateFacing(float DeltaSeconds);
 	void UpdateFiring();
+
+	/** Moves the camera boom to the current room's centre (or keeps it on the character without a dungeon). */
+	void UpdateCamera(float DeltaSeconds);
+
+	TWeakObjectPtr<ADungeonGenerator> DungeonGenerator;
+
+	/** Camera move between rooms: from, to, and seconds since it started. */
+	FVector CameraMoveStart = FVector::ZeroVector;
+	FVector CameraMoveTarget = FVector::ZeroVector;
+	float CameraMoveElapsed = 0.f;
+	bool bCameraPlaced = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USpringArmComponent> CameraBoom;
