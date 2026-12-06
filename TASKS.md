@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] Cambia la iluminación y colores del juego para darle un estilo cel-shading o toon shading (colores más pastel y planos). Vamos a probar sin sombras por ahora.
 
 
 ## Más adelante (no hacer todavía)
@@ -30,3 +29,4 @@ Cómo escribir una tarea:
 - Cámara fija en el centro de la habitación actual: al cambiar de habitación se desplaza en 0,35 s (`RoomCameraMoveTime`). Sin mazmorra (mapas de prueba) sigue al personaje como antes.
 - Cámara un 5 % más alta (brazo de 1850 a 1942,5): ahora se ve bien la puerta superior de las habitaciones.
 - Piernas al correr hacia delante con la animación estándar (`ThirdPersonRun`): las carreras del Animation Starter Pack solo se mezclan hacia los lados y hacia atrás, sincronizadas con el ciclo del cuerpo (apoyo del pie izquierdo alineado).
+- Estilo toon: post-proceso `M_PP_Toon` (3 niveles de luz planos y colores pastel, ajustable en `MI_PP_Toon`) y `L_Dungeon` sin sombras, sin Lumen, sin AO ni viñeteado (`setup_toon_style.py`).
