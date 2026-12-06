@@ -28,4 +28,7 @@ public:
 
 	/** Tints a mesh that uses /Engine/BasicShapes/BasicShapeMaterial (prototype art). */
 	static UMaterialInstanceDynamic* TintMesh(UMeshComponent* Mesh, const FLinearColor& Color, int32 MaterialIndex = 0);
+
+	/** Tints material slot i with SlotColors[i] (slots past the end keep the last colour). Empty: Fallback on slot 0. */
+	static void TintMeshSlots(UMeshComponent* Mesh, const TArray<FLinearColor>& SlotColors, const FLinearColor& Fallback);
 };

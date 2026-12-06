@@ -41,6 +41,11 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
 	int32 Ammo = -1;
 
+	/** Degrees the weapon is turned around its barrel on the floor: 90 lays it on its side, so the top-down
+	 *  camera sees its profile instead of a thin line. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	float FloorPitch = 90.f;
+
 private:
 	void RefreshVisuals();
 };
@@ -64,6 +69,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.01", ClampMax = "1"))
 	float AmmoFraction = 0.3f;
+
+	/** Colours of the ammo box model's slots: crate, rounds, band. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pickup")
+	TArray<FLinearColor> AmmoBoxColors = { FLinearColor(0.3f, 0.38f, 0.15f), FLinearColor(0.9f, 0.65f, 0.2f), FLinearColor(1.f, 0.8f, 0.1f) };
 };
 
 /** Run currency (spent in shops, phase 5). */
@@ -194,6 +203,11 @@ protected:
 	/** Leave empty to roll a random item the player doesn't own yet. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
 	TObjectPtr<UPassiveItemData> Item;
+
+	/** Uniform scale of the item's model (the Blender models are 30-50 cm, about the pedestal's width at 1.4). The
+	 *  fallback sphere keeps its size. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.1"))
+	float ItemModelScale = 1.4f;
 
 private:
 	void RefreshVisuals();

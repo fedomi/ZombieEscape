@@ -71,3 +71,20 @@ UMaterialInstanceDynamic* UCombatLibrary::TintMesh(UMeshComponent* Mesh, const F
 	}
 	return Material;
 }
+
+void UCombatLibrary::TintMeshSlots(UMeshComponent* Mesh, const TArray<FLinearColor>& SlotColors, const FLinearColor& Fallback)
+{
+	if (Mesh == nullptr)
+	{
+		return;
+	}
+	if (SlotColors.IsEmpty())
+	{
+		TintMesh(Mesh, Fallback);
+		return;
+	}
+	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+	{
+		TintMesh(Mesh, SlotColors[FMath::Min(Slot, SlotColors.Num() - 1)], Slot);
+	}
+}

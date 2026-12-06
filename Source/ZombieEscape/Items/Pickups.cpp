@@ -66,7 +66,8 @@ void AWeaponPickup::RefreshVisuals()
 	}
 	// Floor pickups are shown a bit bigger than in the hand so they read from the top-down camera.
 	Mesh->SetRelativeScale3D(WeaponData->MeshScale * 1.5f);
-	SetMeshColor(WeaponData->Color);
+	Mesh->SetRelativeRotation(FRotator(FloorPitch, 0.f, 0.f));
+	UCombatLibrary::TintMeshSlots(Mesh, WeaponData->MeshSlotColors, WeaponData->Color);
 }
 
 FText AWeaponPickup::GetPromptText() const
@@ -86,14 +87,31 @@ bool AWeaponPickup::ApplyPickup(AZombieEscapeCharacter* Character)
 
 AAmmoPickup::AAmmoPickup()
 {
-	Mesh->SetRelativeScale3D(FVector(0.35f, 0.25f, 0.2f));
+	// Blender model imported by Tools/Python/setup_item_meshes.py (crate of rounds, 36 cm); falls back to a box.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> AmmoBoxMesh(TEXT("/Game/Art/AmmoBox/SM_AmmoBox.SM_AmmoBox"));
+	if (AmmoBoxMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(AmmoBoxMesh.Object);
+		Mesh->SetRelativeScale3D(FVector::OneVector);
+	}
+	else
+	{
+		Mesh->SetRelativeScale3D(FVector(0.35f, 0.25f, 0.2f));
+	}
 	bMagnetic = true;
 }
 
 void AAmmoPickup::BeginPlay()
 {
 	Super::BeginPlay();
-	SetMeshColor(FLinearColor(0.35f, 0.55f, 0.15f));
+	if (Mesh->GetNumMaterials() > 1)
+	{
+		UCombatLibrary::TintMeshSlots(Mesh, AmmoBoxColors, AmmoBoxColors.IsEmpty() ? FLinearColor::Green : AmmoBoxColors[0]);
+	}
+	else
+	{
+		SetMeshColor(FLinearColor(0.35f, 0.55f, 0.15f));
+	}
 }
 
 FText AAmmoPickup::GetPromptText() const
@@ -336,8 +354,9 @@ void APassiveItemPickup::RefreshVisuals()
 	if (Item->Mesh != nullptr)
 	{
 		Mesh->SetStaticMesh(Item->Mesh);
+		Mesh->SetRelativeScale3D(FVector(ItemModelScale));
 	}
-	SetMeshColor(Item->Color);
+	UCombatLibrary::TintMeshSlots(Mesh, Item->MeshSlotColors, Item->Color);
 }
 
 int32 APassiveItemPickup::GetDefaultShopPrice() const

@@ -116,6 +116,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	FVector MeshScale = FVector(0.4f, 0.12f, 0.12f);
 
+	/** Colour of each material slot of Mesh. Empty: the mesh takes Color. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	TArray<FLinearColor> MeshSlotColors;
+
 	/** Tint for prototype meshes, projectiles and HUD. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	FLinearColor Color = FLinearColor(1.f, 0.8f, 0.2f);

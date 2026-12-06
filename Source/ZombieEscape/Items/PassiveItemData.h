@@ -107,7 +107,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	FLinearColor Color = FLinearColor(0.3f, 0.6f, 1.f);
 
-	/** Optional mesh. A tinted sphere is used when empty. */
+	/** Optional mesh (Blender models from Tools/Blender/build_item_models.py). A tinted sphere is used when empty. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	TObjectPtr<UStaticMesh> Mesh;
+
+	/** Colour of each material slot of Mesh. Empty: the whole mesh takes Color. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	TArray<FLinearColor> MeshSlotColors;
 };

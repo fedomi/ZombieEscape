@@ -55,7 +55,7 @@ void AWeaponBase::InitializeWeapon(UWeaponData* InData, int32 InAmmo)
 		WeaponMesh->SetStaticMesh(Data->Mesh);
 	}
 	WeaponMesh->SetRelativeScale3D(Data->MeshScale);
-	UCombatLibrary::TintMesh(WeaponMesh, Data->Color);
+	UCombatLibrary::TintMeshSlots(WeaponMesh, Data->MeshSlotColors, Data->Color);
 }
 
 int32 AWeaponBase::GetMaxAmmo() const

@@ -73,7 +73,7 @@ WEAPONS = [
         "pellets_per_shot": 7, "spread_angle": 30.0,
         "max_ammo": 30,
         "color": unreal.LinearColor(0.9, 0.5, 0.2, 1.0),
-        "mesh_scale": unreal.Vector(0.55, 0.12, 0.12),
+        "mesh_scale": unreal.Vector(0.8, 0.8, 0.8),  # Blender model (setup_item_meshes.py)
         "effects": [lambda: effect(unreal.KnockbackStatusEffect, 0.0, 450.0)],
     },
     {
@@ -84,7 +84,7 @@ WEAPONS = [
         "melee_arc_angle": 110.0,
         "infinite_ammo": True, "max_ammo": 1,
         "color": unreal.LinearColor(0.6, 0.4, 0.2, 1.0),
-        "mesh_scale": unreal.Vector(0.7, 0.08, 0.08),
+        "mesh_scale": unreal.Vector(1.0, 1.0, 1.0),  # Blender model (setup_item_meshes.py)
         "effects": [lambda: effect(unreal.KnockbackStatusEffect, 0.0, 750.0)],
     },
     {
@@ -95,7 +95,7 @@ WEAPONS = [
         "projectile_speed": 900.0, "projectile_radius": 22.0, "spread_angle": 14.0,
         "max_ammo": 150,
         "color": unreal.LinearColor(1.0, 0.35, 0.05, 1.0),
-        "mesh_scale": unreal.Vector(0.5, 0.18, 0.18),
+        "mesh_scale": unreal.Vector(1.0, 1.0, 1.0),  # Blender model (setup_item_meshes.py)
         "effects": [lambda: effect(unreal.BurnStatusEffect, 3.0, 6.0, 0.5)],
     },
     {
@@ -105,7 +105,7 @@ WEAPONS = [
         "damage": 14.0, "fire_rate": 3.0, "range": 1500.0, "spread_angle": 3.0,
         "max_ammo": 45,
         "color": unreal.LinearColor(0.4, 1.0, 0.2, 1.0),
-        "mesh_scale": unreal.Vector(0.6, 0.1, 0.1),
+        "mesh_scale": unreal.Vector(0.8, 0.8, 0.8),  # Blender model (setup_item_meshes.py)
         "effects": [lambda: effect(unreal.PoisonStatusEffect, 4.0, 4.0)],
     },
 ]
