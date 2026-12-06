@@ -551,6 +551,7 @@ void ADungeonRoom::SpawnShop()
 		}
 		Configure(Article);
 		Article->SetShopPrice(Article->GetDefaultShopPrice());
+		Article->SetOnPedestal(true);
 		UGameplayStatics::FinishSpawningActor(Article, Transform);
 		SpawnedActors.Add(Article);
 	};

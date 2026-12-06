@@ -8,7 +8,9 @@
 #include "PickupBase.generated.h"
 
 class AZombieEscapeCharacter;
+class UMaterialInterface;
 class USphereComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /**
@@ -44,6 +46,10 @@ public:
 
 	/** Default price of this pickup when sold in a shop. */
 	virtual int32 GetDefaultShopPrice() const { return 10; }
+
+	/** Shows the pickup on a stone pedestal (shop articles, treasure items). Call before BeginPlay. */
+	UFUNCTION(BlueprintCallable, Category = "Pickup")
+	void SetOnPedestal(bool bInOnPedestal) { bOnPedestal = bInOnPedestal; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -100,7 +106,38 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0"))
 	int32 Price = 0;
 
+	// --- Pedestal ---
+
+	/** Stands on a stone pedestal; the item floats above it at PedestalItemHeight. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup|Pedestal")
+	bool bOnPedestal = false;
+
+	/** Pedestal model (SM_Pedestal, made in Blender: 55 cm tall, pivot on the floor). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Pedestal")
+	TObjectPtr<UStaticMesh> PedestalMesh;
+
+	/** Lit material of the pedestal, tinted through its "Color" parameter. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Pedestal")
+	TObjectPtr<UMaterialInterface> PedestalMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Pedestal")
+	FLinearColor PedestalColor = FLinearColor(0.16f, 0.15f, 0.14f);
+
+	/** Height of the floor below the actor (pickups are spawned 50 cm above the floor). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Pedestal")
+	float PedestalFloorZ = -50.f;
+
+	/** Height of the item mesh above the actor while on the pedestal (the pedestal top is at +5). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup|Pedestal")
+	float PedestalItemHeight = 60.f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Pedestal;
+
 private:
+	/** Creates the pedestal component and lifts the item onto it (bOnPedestal). */
+	void SetupPedestal();
+
 	FVector BaseMeshLocation = FVector::ZeroVector;
 	double SpawnTime = 0.0;
 };

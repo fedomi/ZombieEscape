@@ -195,9 +195,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
 	TObjectPtr<UPassiveItemData> Item;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Pickup")
-	TObjectPtr<UStaticMeshComponent> Pedestal;
-
 private:
 	void RefreshVisuals();
 };

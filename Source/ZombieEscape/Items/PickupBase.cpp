@@ -5,7 +5,9 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/CombatLibrary.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/PlayerStatsComponent.h"
 #include "Player/ZombieEscapeCharacter.h"
@@ -36,12 +38,55 @@ APickupBase::APickupBase()
 	{
 		Mesh->SetStaticMesh(CubeMesh.Object);
 	}
+
+	// Blender model imported by Tools/Python/setup_item_meshes.py, and the lit "Color" material from
+	// setup_toon_style.py. Only used by pickups on a pedestal; falls back to a stone-coloured engine cylinder.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StonePedestal(TEXT("/Game/Art/Pedestal/SM_Pedestal.SM_Pedestal"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LitMaterial(TEXT("/Game/Art/Materials/M_RoomFloor.M_RoomFloor"));
+	PedestalMesh = StonePedestal.Object;
+	PedestalMaterial = LitMaterial.Object;
+}
+
+void APickupBase::SetupPedestal()
+{
+	if (!bOnPedestal || Pedestal != nullptr)
+	{
+		return;
+	}
+	Pedestal = NewObject<UStaticMeshComponent>(this, TEXT("Pedestal"));
+	Pedestal->SetupAttachment(RootComponent);
+	Pedestal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Pedestal->SetCanEverAffectNavigation(false);
+	if (PedestalMesh != nullptr)
+	{
+		Pedestal->SetStaticMesh(PedestalMesh);
+		Pedestal->SetRelativeLocation(FVector(0.f, 0.f, PedestalFloorZ));
+	}
+	else if (UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")))
+	{
+		// Engine cylinder: 100 cm wide and tall, pivot in the centre.
+		Pedestal->SetStaticMesh(Cylinder);
+		Pedestal->SetRelativeScale3D(FVector(0.6f, 0.6f, 0.55f));
+		Pedestal->SetRelativeLocation(FVector(0.f, 0.f, PedestalFloorZ + 27.5f));
+	}
+	Pedestal->RegisterComponent();
+	AddInstanceComponent(Pedestal);
+	if (PedestalMaterial != nullptr)
+	{
+		Pedestal->SetMaterial(0, PedestalMaterial);
+	}
+	UCombatLibrary::TintMesh(Pedestal, PedestalColor);
+
+	FVector MeshLocation = Mesh->GetRelativeLocation();
+	MeshLocation.Z = PedestalItemHeight;
+	Mesh->SetRelativeLocation(MeshLocation);
 }
 
 void APickupBase::BeginPlay()
 {
 	Super::BeginPlay();
 
+	SetupPedestal();
 	SpawnTime = GetWorld()->GetTimeSeconds();
 	BaseMeshLocation = Mesh->GetRelativeLocation();
 	PickupSphere->OnComponentBeginOverlap.AddDynamic(this, &APickupBase::OnPickupOverlap);

@@ -8,6 +8,8 @@ the meshes by path and tint each slot through the material's "Color" parameter.
     SM_Medkit  40 x 30 x 20 cm white box with a raised red cross on top and on the long sides; pivot in the centre.
                Slot 0 = box, slot 1 = cross. Used by AHealthPickup.
     SM_Key     40 cm key lying flat (bow towards -X, teeth at +X), 4 cm thick. Used by AKeyPickup, unlit.
+    SM_Pedestal  55 cm stone pedestal (octagonal plinth, column and top slab, 60 cm wide); pivot on the floor.
+                 Under shop articles and treasure items (APickupBase::SetOnPedestal).
 
 Run setup_toon_style.py and setup_coin_material.py first (they create M_RoomFloor, the lit "Color" material,
 and M_CoinGlow, the unlit one). Run headless:
@@ -26,6 +28,7 @@ UNLIT_MATERIAL = "/Game/Art/Materials/M_CoinGlow"
 MESHES = [
     ("Medkit/SM_Medkit.fbx", "/Game/Art/Medkit", "SM_Medkit", LIT_MATERIAL),
     ("Key/SM_Key.fbx", "/Game/Art/Key", "SM_Key", UNLIT_MATERIAL),
+    ("Pedestal/SM_Pedestal.fbx", "/Game/Art/Pedestal", "SM_Pedestal", LIT_MATERIAL),
 ]
 
 eal = unreal.EditorAssetLibrary

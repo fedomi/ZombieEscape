@@ -298,19 +298,8 @@ APassiveItemPickup::APassiveItemPickup()
 		Mesh->SetStaticMesh(SphereMesh.Object);
 	}
 	Mesh->SetRelativeScale3D(FVector(0.35f));
-	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
-
-	Pedestal = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Pedestal"));
-	Pedestal->SetupAttachment(RootComponent);
-	Pedestal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Pedestal->SetCanEverAffectNavigation(false);
-	Pedestal->SetRelativeScale3D(FVector(0.6f, 0.6f, 0.5f));
-	Pedestal->SetRelativeLocation(FVector(0.f, 0.f, -25.f));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (CylinderMesh.Succeeded())
-	{
-		Pedestal->SetStaticMesh(CylinderMesh.Object);
-	}
+	// Treasure, boss reward and shop items always stand on the stone pedestal (APickupBase).
+	bOnPedestal = true;
 }
 
 void APassiveItemPickup::SetItemData(UPassiveItemData* InItem)
@@ -332,7 +321,6 @@ void APassiveItemPickup::BeginPlay()
 
 	Super::BeginPlay();
 
-	UCombatLibrary::TintMesh(Pedestal, FLinearColor(0.15f, 0.14f, 0.13f));
 	if (Item == nullptr)
 	{
 		Destroy();

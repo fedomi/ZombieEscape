@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] Haz un modelo de un pedestal de piedra para poner los objetos de tienda y de habitación del tesoro sobre él.
 
 ## Más adelante (no hacer todavía)
 
@@ -45,3 +44,4 @@ Cómo escribir una tarea:
 - Cámara un 10 % más lejos (brazo de 1942,5 a 2136,75) y solo la sala actual a la vista: al entrar en una sala se ocultan las demás, junto con los enemigos, objetos, proyectiles y el portal que estén fuera de ella (`bShowOnlyCurrentRoom` en el generador).
 - Llaves: los enemigos sueltan una llave con un 5 % de probabilidad (`AKeyPickup`, modelo de Blender en `SourceArt/Key`, azul acero, se recoge al pasar por encima y dura toda la partida). Las puertas de la sala del tesoro quedan cerradas hasta gastar una llave: con E junto a la puerta, si la sala en la que estás no tiene enemigos vivos. El HUD muestra «Llaves: N» y un aviso junto a la puerta (necesitas una llave / elimina a los enemigos / abrir). Ajustes en el generador: `bLockTreasureRooms`, `LockedDoorReach`.
 - Sin retroceso de cámara al disparar (ninguna arma): el golpe de cámara por disparo queda desactivado (`bCameraRecoilOnFire` en el personaje). La cámara solo tiembla con explosiones y golpes de jefe, y al recibir daño como antes.
+- Pedestal de piedra: modelo de Blender (`SourceArt/Pedestal`, 55 cm, zócalo octogonal, columna y losa) importado con `setup_item_meshes.py`. El pedestal pasa a `APickupBase` (`SetOnPedestal`, `PedestalColor`, `PedestalItemHeight`): lo usan los objetos pasivos (tesoro, jefe, tienda) y ahora todos los artículos de la tienda, también armas, botiquines y munición.
