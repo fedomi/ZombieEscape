@@ -9,6 +9,8 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
+- [ ] La animación de las piernas se ve un poco mal: las rodillas se juntan demasiado al correr. Cambia la animación para que al menos al correr hacia delante sea la animación estándar.
+- [ ] Cambia la iluminación y colores del juego para darle un estilo cel-shading o toon shading (colores más pastel y planos). Vamos a probar sin sombras por ahora.
 
 
 ## Más adelante (no hacer todavía)
@@ -27,3 +29,4 @@ Cómo escribir una tarea:
 - Brazo de la pistola levantado al disparar: mientras se dispara un arma con `bRaiseArmWhenFiring` (solo la pistola), el brazo derecho toma la pose de `Idle_Pistol` apuntando al frente, con una transición de 0,1 s. Test `ZombieEscape.Player.ArmRaise`.
 - Habitaciones decoradas con los kits de Kenney (`setup_kenney_assets.py`): paredes y arcos de puerta del dungeon kit en todos los niveles, props del bosque en el nivel 1, del cementerio en el 2 y del propio dungeon kit del 3 al 5, con más props cuanto más avanzado el nivel (8 en el nivel 1, +2 por nivel). Los props respetan puertas y centro; los de boss, tienda y tesoro van solo junto a las paredes. Test `ZombieEscape.Dungeon.PropLayout`.
 - Cámara fija en el centro de la habitación actual: al cambiar de habitación se desplaza en 0,35 s (`RoomCameraMoveTime`). Sin mazmorra (mapas de prueba) sigue al personaje como antes.
+- Cámara un 5 % más alta (brazo de 1850 a 1942,5): ahora se ve bien la puerta superior de las habitaciones.
