@@ -104,6 +104,37 @@ protected:
 	float CoinScale = 1.6f;
 };
 
+/** Key dropped by enemies: spent at a treasure room door (E) to open it. Picked up by walking over it. */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API AKeyPickup : public APickupBase
+{
+	GENERATED_BODY()
+
+public:
+	AKeyPickup();
+
+protected:
+	virtual EFeedbackSound GetPickupSound() const override { return EFeedbackSound::Coin; }
+	virtual void BeginPlay() override;
+	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+
+	/** Unlit material like the coins, so the key reads at a glance over the toon-shaded rooms. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	TObjectPtr<UMaterialInterface> KeyMaterial;
+
+	/** Pale steel blue: stands apart from the yellow coins. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	FLinearColor KeyColor = FLinearColor(0.45f, 0.8f, 1.f);
+
+	/** Degrees the key leans from lying flat, so its outline shows while it spins around the vertical axis. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0", ClampMax = "90"))
+	float KeyTilt = 30.f;
+
+	/** Uniform size multiplier of the key mesh (1 = 40 cm long), so it reads from the top-down camera. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.1"))
+	float KeyScale = 1.5f;
+};
+
 /** Restores health. */
 UCLASS(Blueprintable)
 class ZOMBIEESCAPE_API AHealthPickup : public APickupBase

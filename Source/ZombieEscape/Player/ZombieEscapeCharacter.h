@@ -95,6 +95,16 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Items")
 	FOnCoinsChangedSignature OnCoinsChanged;
 
+	/** Keys dropped by enemies; one opens a treasure room. Kept for the whole run, like coins. */
+	UFUNCTION(BlueprintCallable, Category = "Items")
+	void AddKeys(int32 Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Items")
+	int32 GetKeys() const { return Keys; }
+
+	/** Spends one key. False if the player has none. */
+	bool UseKey();
+
 	FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const { return TopDownCameraComponent; }
 	FORCEINLINE USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 	FORCEINLINE UHealthComponent* GetHealthComponent() const { return HealthComponent; }
@@ -214,4 +224,5 @@ private:
 	FVector2D AimInput = FVector2D::ZeroVector;
 	bool bFireHeld = false;
 	int32 Coins = 0;
+	int32 Keys = 0;
 };

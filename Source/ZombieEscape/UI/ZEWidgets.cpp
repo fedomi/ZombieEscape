@@ -231,6 +231,8 @@ void UZEGameHUDWidget::BuildTree()
 
 	CoinsText = MakeText(WidgetTree, FText::GetEmpty(), 18, Gold);
 	LeftColumn->AddChildToVerticalBox(CoinsText)->SetPadding(FMargin(4.f, 8.f, 0.f, 0.f));
+	KeysText = MakeText(WidgetTree, FText::GetEmpty(), 18, FLinearColor(0.55f, 0.85f, 1.f));
+	LeftColumn->AddChildToVerticalBox(KeysText)->SetPadding(FMargin(4.f, 2.f, 0.f, 0.f));
 
 	ItemsBox = WidgetTree->ConstructWidget<UWrapBox>();
 	ItemsBox->SetInnerSlotPadding(FVector2D(4.f, 4.f));
@@ -344,6 +346,7 @@ void UZEGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		}
 
 		CoinsText->SetText(FText::Format(NSLOCTEXT("HUD", "Coins", "Monedas: {0}"), FText::AsNumber(Player->GetCoins())));
+		KeysText->SetText(FText::Format(NSLOCTEXT("HUD", "Keys", "Llaves: {0}"), FText::AsNumber(Player->GetKeys())));
 
 		if (const UPlayerStatsComponent* Stats = Player->GetPlayerStats())
 		{
@@ -362,7 +365,9 @@ void UZEGameHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		}
 		else
 		{
-			PromptText->SetText(FText::GetEmpty());
+			// Locked treasure door within reach (or nothing).
+			const ADungeonGenerator* Gen = Generator.Get();
+			PromptText->SetText(Gen ? Gen->GetLockedDoorPrompt(Player) : FText::GetEmpty());
 			PromptDescription->SetText(FText::GetEmpty());
 		}
 	}

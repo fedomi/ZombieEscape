@@ -7,8 +7,10 @@ the meshes by path and tint each slot through the material's "Color" parameter.
 
     SM_Medkit  40 x 30 x 20 cm white box with a raised red cross on top and on the long sides; pivot in the centre.
                Slot 0 = box, slot 1 = cross. Used by AHealthPickup.
+    SM_Key     40 cm key lying flat (bow towards -X, teeth at +X), 4 cm thick. Used by AKeyPickup, unlit.
 
-Run setup_toon_style.py first (it creates M_RoomFloor, the lit "Color" material). Run headless:
+Run setup_toon_style.py and setup_coin_material.py first (they create M_RoomFloor, the lit "Color" material,
+and M_CoinGlow, the unlit one). Run headless:
     UnrealEditor-Cmd.exe ZombieEscape.uproject -run=pythonscript -script="<abs path>/setup_item_meshes.py"
 """
 
@@ -18,10 +20,12 @@ import unreal
 
 PROJECT_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 LIT_MATERIAL = "/Game/Art/Materials/M_RoomFloor"
+UNLIT_MATERIAL = "/Game/Art/Materials/M_CoinGlow"
 
 # (FBX path relative to SourceArt, destination folder, asset name, material on every slot)
 MESHES = [
     ("Medkit/SM_Medkit.fbx", "/Game/Art/Medkit", "SM_Medkit", LIT_MATERIAL),
+    ("Key/SM_Key.fbx", "/Game/Art/Key", "SM_Key", UNLIT_MATERIAL),
 ]
 
 eal = unreal.EditorAssetLibrary

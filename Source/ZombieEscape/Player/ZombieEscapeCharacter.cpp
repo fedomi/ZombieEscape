@@ -321,6 +321,25 @@ void AZombieEscapeCharacter::OnInteract(const FInputActionValue& Value)
 	{
 		Pickup->TryPickup(this);
 	}
+	else if (ADungeonGenerator* Generator = DungeonGenerator.Get())
+	{
+		Generator->TryUnlockDoor(this);
+	}
+}
+
+void AZombieEscapeCharacter::AddKeys(int32 Amount)
+{
+	Keys = FMath::Max(0, Keys + Amount);
+}
+
+bool AZombieEscapeCharacter::UseKey()
+{
+	if (Keys <= 0)
+	{
+		return false;
+	}
+	--Keys;
+	return true;
 }
 
 APickupBase* AZombieEscapeCharacter::GetInteractablePickup() const

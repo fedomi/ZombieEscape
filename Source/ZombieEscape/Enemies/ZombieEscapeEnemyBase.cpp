@@ -81,6 +81,12 @@ AZombieEscapeEnemyBase::AZombieEscapeEnemyBase()
 	Weapon.PickupClass = AWeaponPickup::StaticClass();
 	Weapon.Chance = 0.03f;
 	LootTable.Add(Weapon);
+
+	// Keys open treasure rooms: about one or two per level with ~30 enemies.
+	FLootEntry Key;
+	Key.PickupClass = AKeyPickup::StaticClass();
+	Key.Chance = 0.05f;
+	LootTable.Add(Key);
 }
 
 void AZombieEscapeEnemyBase::SetZombieMesh(USkeletalMesh* NewMesh)

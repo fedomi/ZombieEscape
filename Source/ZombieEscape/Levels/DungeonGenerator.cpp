@@ -16,6 +16,7 @@
 #include "Levels/LevelExitPortal.h"
 #include "Levels/RoomThemeData.h"
 #include "Misc/CommandLine.h"
+#include "Player/ZombieEscapeCharacter.h"
 #include "Misc/Parse.h"
 #include "UI/ZombieEscapeHUD.h"
 #include "Components/BrushComponent.h"
@@ -118,6 +119,8 @@ void ADungeonGenerator::StartLevel(int32 LevelIndex)
 	CurrentLevel = FMath::Clamp(LevelIndex, 1, MaxLevels);
 	const int32 Seed = GetLevelSeed(CurrentLevel);
 	Layout = FDungeonLayoutGenerator::Generate(Seed, GenerationParams);
+
+	bTreasureUnlocked = false;
 
 	// Move the player first: rooms check on BeginPlay whether the player is already inside them.
 	MovePlayerToStart();
@@ -294,6 +297,86 @@ void ADungeonGenerator::NotifyPlayerEnteredRoom(ADungeonRoom* Room)
 	CurrentCell = Room->GetRoomData().Cell;
 	VisitedCells.Add(CurrentCell);
 	UpdateRoomVisibility();
+}
+
+bool ADungeonGenerator::IsDoorLocked(const FIntPoint& Cell, EDungeonDirection Direction) const
+{
+	if (!bLockTreasureRooms || bTreasureUnlocked)
+	{
+		return false;
+	}
+	const FDungeonRoomData* Room = Layout.FindRoom(Cell);
+	const FDungeonRoomData* Neighbour = Layout.FindRoom(Cell + DungeonDirection::ToOffset(Direction));
+	if (Room == nullptr || Neighbour == nullptr || !Room->HasDoor(Direction))
+	{
+		return false;
+	}
+	return Room->Type == EDungeonRoomType::Treasure || Neighbour->Type == EDungeonRoomType::Treasure;
+}
+
+bool ADungeonGenerator::IsLockedDoorInReach(const AActor* Player) const
+{
+	if (Player == nullptr)
+	{
+		return false;
+	}
+	const FVector RoomCenter = GetCellWorldLocation(CurrentCell);
+	for (int32 Dir = 0; Dir < DungeonDirection::Count; ++Dir)
+	{
+		const EDungeonDirection Direction = EDungeonDirection(Dir);
+		if (!IsDoorLocked(CurrentCell, Direction))
+		{
+			continue;
+		}
+		const FVector DoorLocation = RoomCenter + DungeonDirection::ToVector(Direction) * (RoomSize * 0.5f);
+		if (FVector::DistSquared2D(DoorLocation, Player->GetActorLocation()) <= FMath::Square(LockedDoorReach))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+FText ADungeonGenerator::GetLockedDoorPrompt(const AZombieEscapeCharacter* Player) const
+{
+	if (Player == nullptr || !IsLockedDoorInReach(Player))
+	{
+		return FText::GetEmpty();
+	}
+	const ADungeonRoom* Room = Rooms.FindRef(CurrentCell);
+	if (Room != nullptr && Room->GetRoomState() == EDungeonRoomState::Fighting)
+	{
+		return NSLOCTEXT("Dungeon", "LockedDoorEnemies", "Puerta cerrada: elimina a todos los enemigos");
+	}
+	if (Player->GetKeys() <= 0)
+	{
+		return NSLOCTEXT("Dungeon", "LockedDoorNoKey", "Puerta cerrada: necesitas una llave");
+	}
+	return NSLOCTEXT("Dungeon", "LockedDoorOpen", "[E / RB]  Abrir con una llave");
+}
+
+bool ADungeonGenerator::TryUnlockDoor(AZombieEscapeCharacter* Player)
+{
+	if (Player == nullptr || !IsLockedDoorInReach(Player))
+	{
+		return false;
+	}
+	const ADungeonRoom* CurrentRoom = Rooms.FindRef(CurrentCell);
+	if ((CurrentRoom != nullptr && CurrentRoom->GetRoomState() == EDungeonRoomState::Fighting) || !Player->UseKey())
+	{
+		return false;
+	}
+
+	bTreasureUnlocked = true;
+	for (const TPair<FIntPoint, TObjectPtr<ADungeonRoom>>& Pair : Rooms)
+	{
+		if (Pair.Value != nullptr)
+		{
+			Pair.Value->RefreshDoors();
+		}
+	}
+	UE_LOG(LogZombieEscape, Log, TEXT("Treasure room of level %d unlocked with a key."), CurrentLevel);
+	return true;
 }
 
 void ADungeonGenerator::UpdateRoomVisibility()

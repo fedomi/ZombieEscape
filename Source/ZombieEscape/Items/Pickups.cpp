@@ -181,6 +181,53 @@ bool ACoinPickup::ApplyPickup(AZombieEscapeCharacter* Character)
 }
 
 // ---------------------------------------------------------------------------
+// Key
+// ---------------------------------------------------------------------------
+
+AKeyPickup::AKeyPickup()
+{
+	// Blender model imported by Tools/Python/setup_item_meshes.py: 40 cm long, lying flat, bow towards -X.
+	// Falls back to a small flattened cube.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> KeyMesh(TEXT("/Game/Art/Key/SM_Key.SM_Key"));
+	if (KeyMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(KeyMesh.Object);
+		Mesh->SetRelativeScale3D(FVector::OneVector);
+	}
+	else
+	{
+		Mesh->SetRelativeScale3D(FVector(0.4f, 0.15f, 0.05f));
+	}
+	SpinSpeed = 120.f;
+	bMagnetic = true;
+
+	// Same unlit "Color" material as the coins (Tools/Python/setup_coin_material.py).
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterial(TEXT("/Game/Art/Materials/M_CoinGlow.M_CoinGlow"));
+	KeyMaterial = GlowMaterial.Object;
+}
+
+void AKeyPickup::BeginPlay()
+{
+	Super::BeginPlay();
+	Mesh->SetRelativeRotation(FRotator(0.f, 0.f, KeyTilt));
+	Mesh->SetRelativeScale3D(Mesh->GetRelativeScale3D() * KeyScale);
+	if (KeyMaterial != nullptr)
+	{
+		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+		{
+			Mesh->SetMaterial(Slot, KeyMaterial);
+		}
+	}
+	SetMeshColor(KeyColor);
+}
+
+bool AKeyPickup::ApplyPickup(AZombieEscapeCharacter* Character)
+{
+	Character->AddKeys(1);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // Health
 // ---------------------------------------------------------------------------
 

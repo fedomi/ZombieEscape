@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] Introduce el concepto de llaves como objeto que pueden dejar caer los enemigos al morir. La habitación del tesoro debe ser abierta gastando una llave. Se puede abrir pulsando la E cerca de la puerta cuando se han eliminado todos los enemigos de la habitación por la que se entra.
 - [ ] Elimina el retroceso de la cámara al disparar la pistola. Esta no debe vibrar al disparar. Mantenlo solo cuando hay explosiones.
 - [ ] Haz un modelo de un pedestal de piedra para poner los objetos de tienda y de habitación del tesoro sobre él.
 
@@ -45,3 +44,4 @@ Cómo escribir una tarea:
 - Lanzallamas con llamas: nuevo proyectil `AFlameProjectile` con un modelo de llama low-poly de Blender (`SourceArt/Flame`, capa naranja y núcleo amarillo, sin iluminación) que se alarga hacia atrás, crece al avanzar (`StartScale` 0,6 → `EndScale` 1,4), parpadea y gira. `setup_flame_projectile.py` importa el modelo y se lo asigna al lanzallamas.
 - Botiquín en lugar de la bola roja: modelo de Blender (`SourceArt/Medkit`, caja blanca de 40 × 30 × 20 cm con cruz roja en relieve arriba y a los lados), importado con el nuevo `setup_item_meshes.py` y teñido por ranura (`BoxColor`, `CrossColor`).
 - Cámara un 10 % más lejos (brazo de 1942,5 a 2136,75) y solo la sala actual a la vista: al entrar en una sala se ocultan las demás, junto con los enemigos, objetos, proyectiles y el portal que estén fuera de ella (`bShowOnlyCurrentRoom` en el generador).
+- Llaves: los enemigos sueltan una llave con un 5 % de probabilidad (`AKeyPickup`, modelo de Blender en `SourceArt/Key`, azul acero, se recoge al pasar por encima y dura toda la partida). Las puertas de la sala del tesoro quedan cerradas hasta gastar una llave: con E junto a la puerta, si la sala en la que estás no tiene enemigos vivos. El HUD muestra «Llaves: N» y un aviso junto a la puerta (necesitas una llave / elimina a los enemigos / abrir). Ajustes en el generador: `bLockTreasureRooms`, `LockedDoorReach`.

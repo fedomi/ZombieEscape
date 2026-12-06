@@ -349,10 +349,18 @@ void ADungeonRoom::BeginPlay()
 	}
 }
 
-void ADungeonRoom::SetDoorsClosed(bool bClosed)
+void ADungeonRoom::RefreshDoors()
 {
+	SetDoorsClosed(State == EDungeonRoomState::Fighting);
+}
+
+void ADungeonRoom::SetDoorsClosed(bool bClosedForFight)
+{
+	const ADungeonGenerator* Gen = Generator.Get();
 	for (int32 Index = 0; Index < Doors.Num(); ++Index)
 	{
+		// Doors into a locked treasure room (and its own doors) stay shut until a key opens them.
+		const bool bClosed = bClosedForFight || (Gen != nullptr && Gen->IsDoorLocked(RoomData.Cell, EDungeonDirection(Index)));
 		if (UStaticMeshComponent* Door = Doors[Index])
 		{
 			Door->SetVisibility(bClosed && DoorClosedVisuals[Index] == nullptr);

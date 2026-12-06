@@ -13,6 +13,7 @@ class APickupBase;
 class URoomThemeData;
 class ANavMeshBoundsVolume;
 class AZombieEscapeEnemyBase;
+class AZombieEscapeCharacter;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDungeonLevelStartedSignature, int32, LevelIndex, int32, Seed);
 
@@ -92,6 +93,17 @@ public:
 	void NotifyPlayerEnteredRoom(ADungeonRoom* Room);
 	void NotifyBossRoomCleared(ADungeonRoom* Room);
 
+	/** True while the door on side Direction of Cell leads into (or out of) a treasure room that is still locked. */
+	bool IsDoorLocked(const FIntPoint& Cell, EDungeonDirection Direction) const;
+
+	/** Hint for the locked door within reach of the player; empty when there is none. */
+	UFUNCTION(BlueprintPure, Category = "Dungeon")
+	FText GetLockedDoorPrompt(const AZombieEscapeCharacter* Player) const;
+
+	/** Spends one key to open the locked door within reach, if the room the player stands in has no enemies left. */
+	UFUNCTION(BlueprintCallable, Category = "Dungeon")
+	bool TryUnlockDoor(AZombieEscapeCharacter* Player);
+
 	const FDungeonLayout& GetLayout() const { return Layout; }
 
 	UFUNCTION(BlueprintPure, Category = "Dungeon")
@@ -136,6 +148,14 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation")
 	bool bUseFixedSeed = false;
+
+	/** Treasure rooms stay shut until the player spends a key at their door. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	bool bLockTreasureRooms = true;
+
+	/** How close (cm) the player must stand to a locked door to open it with E. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms", meta = (ClampMin = "50"))
+	float LockedDoorReach = 300.f;
 
 	/** Only the room the player is in is drawn (with its enemies, pickups and portal); the rest stay hidden. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
@@ -229,6 +249,8 @@ private:
 	void MovePlayerToStart();
 	/** Shows the current room and what stands inside it, and hides every other room (bShowOnlyCurrentRoom). */
 	void UpdateRoomVisibility();
+	/** Locked door of the current room within LockedDoorReach of Player, if any. */
+	bool IsLockedDoorInReach(const AActor* Player) const;
 	void UpdateNavigationBounds();
 	void FinishAdvance();
 	/** Screen is black: swap to the next level. */
@@ -256,5 +278,7 @@ private:
 	int32 CurrentLevel = 1;
 	int32 RunSeed = 0;
 	bool bAdvancePending = false;
+	/** A key has been spent on this level's treasure room. */
+	bool bTreasureUnlocked = false;
 	FTimerHandle TransitionTimer;
 };

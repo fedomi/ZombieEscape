@@ -57,6 +57,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Room")
 	int32 GetAliveEnemyCount() const { return AliveEnemies.Num(); }
 
+	/** Re-applies the door state: closed while fighting, and always closed towards a locked treasure room. */
+	void RefreshDoors();
+
 	/** Destroys enemies spawned by this room (used when the level is regenerated). */
 	void CleanupSpawnedActors();
 
@@ -84,7 +87,7 @@ protected:
 	/** Shop: two passive items and a weapon or consumable, bought with coins. */
 	virtual void SpawnShop();
 
-	void SetDoorsClosed(bool bClosed);
+	void SetDoorsClosed(bool bClosedForFight);
 
 	/** Random floor point inside the room, at least MinDistanceFromPlayer away from Player. */
 	FVector GetRandomSpawnPoint(const APawn* Player, float MinDistanceFromPlayer) const;

@@ -55,6 +55,7 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UBorder>> WeaponSlots;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTextBlock>> WeaponTexts;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> CoinsText;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> KeysText;
 	UPROPERTY(Transient) TObjectPtr<UWrapBox> ItemsBox;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> LevelText;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> PromptText;
