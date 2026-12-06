@@ -489,7 +489,10 @@ void AZombieEscapeCharacter::HandleHealthChanged(UHealthComponent* ChangedCompon
 {
 	if (Delta < 0.f)
 	{
-		CameraFeedback->AddTrauma(FMath::Clamp(-Delta / 30.f, 0.2f, 0.6f));
+		if (bCameraShakeOnDamage)
+		{
+			CameraFeedback->AddTrauma(FMath::Clamp(-Delta / 30.f, 0.2f, 0.6f));
+		}
 		UGameFeedback::PlaySound2D(this, EFeedbackSound::PlayerHurt);
 	}
 }

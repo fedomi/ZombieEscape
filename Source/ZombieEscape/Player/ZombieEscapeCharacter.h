@@ -160,6 +160,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraRecoilOnFire = false;
 
+	/** Shake the camera when the player takes damage. Off: only explosions and boss slams shake it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bCameraShakeOnDamage = false;
+
 	/** Weapon given at the start of a run. A built-in pistol is used if the asset is missing. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	TObjectPtr<UWeaponData> StartingWeapon;

@@ -9,6 +9,9 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
+- [ ] Al limpiar una habitación, cuando se abren las puertas quiero que se vea un efecto como de que entra luz por la puerta, en lugar de que se vea negro al otro lado.
+- [ ] Haz un modelo 3D sencillo para cada uno de los objetos, que sea descriptivo para con su nombre. También para los pickup items (munición de cada tipo, etc.) que falten por tener un modelo 3D.
+- [ ] Pon un fondo semitransparente a los textos de descripción de objetos.
 
 ## Más adelante (no hacer todavía)
 
@@ -45,3 +48,4 @@ Cómo escribir una tarea:
 - Llaves: los enemigos sueltan una llave con un 5 % de probabilidad (`AKeyPickup`, modelo de Blender en `SourceArt/Key`, azul acero, se recoge al pasar por encima y dura toda la partida). Las puertas de la sala del tesoro quedan cerradas hasta gastar una llave: con E junto a la puerta, si la sala en la que estás no tiene enemigos vivos. El HUD muestra «Llaves: N» y un aviso junto a la puerta (necesitas una llave / elimina a los enemigos / abrir). Ajustes en el generador: `bLockTreasureRooms`, `LockedDoorReach`.
 - Sin retroceso de cámara al disparar (ninguna arma): el golpe de cámara por disparo queda desactivado (`bCameraRecoilOnFire` en el personaje). La cámara solo tiembla con explosiones y golpes de jefe, y al recibir daño como antes.
 - Pedestal de piedra: modelo de Blender (`SourceArt/Pedestal`, 55 cm, zócalo octogonal, columna y losa) importado con `setup_item_meshes.py`. El pedestal pasa a `APickupBase` (`SetOnPedestal`, `PedestalColor`, `PedestalItemHeight`): lo usan los objetos pasivos (tesoro, jefe, tienda) y ahora todos los artículos de la tienda, también armas, botiquines y munición.
+- Sin vibración de cámara al recibir daño (`bCameraShakeOnDamage` en el personaje, desactivado): la cámara solo tiembla con explosiones y golpes de jefe.
