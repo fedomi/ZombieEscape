@@ -122,6 +122,7 @@ void ADungeonGenerator::StartLevel(int32 LevelIndex)
 	// Move the player first: rooms check on BeginPlay whether the player is already inside them.
 	MovePlayerToStart();
 	SpawnRooms();
+	UpdateRoomVisibility();
 	UpdateNavigationBounds();
 
 	UE_LOG(LogZombieEscape, Log, TEXT("Dungeon level %d/%d generated: %d rooms, run seed %d, level seed %d."),
@@ -269,6 +270,7 @@ void ADungeonGenerator::MovePlayerToStart()
 
 	VisitedCells.Add(FIntPoint::ZeroValue);
 	CurrentCell = FIntPoint::ZeroValue;
+	UpdateRoomVisibility();
 }
 
 bool ADungeonGenerator::TeleportPlayerToRoom(EDungeonRoomType Type)
@@ -291,6 +293,45 @@ void ADungeonGenerator::NotifyPlayerEnteredRoom(ADungeonRoom* Room)
 	}
 	CurrentCell = Room->GetRoomData().Cell;
 	VisitedCells.Add(CurrentCell);
+	UpdateRoomVisibility();
+}
+
+void ADungeonGenerator::UpdateRoomVisibility()
+{
+	for (const TPair<FIntPoint, TObjectPtr<ADungeonRoom>>& Pair : Rooms)
+	{
+		if (Pair.Value != nullptr)
+		{
+			Pair.Value->SetActorHiddenInGame(bShowOnlyCurrentRoom && Pair.Key != CurrentCell);
+		}
+	}
+
+	// Actors that are not part of a room: shown only while they stand inside the current one.
+	const FVector RoomCenter = GetCellWorldLocation(CurrentCell);
+	const float HalfSize = RoomSize * 0.5f;
+	auto UpdateActor = [&](AActor* Actor)
+	{
+		const FVector Offset = Actor->GetActorLocation() - RoomCenter;
+		const bool bInside = FMath::Abs(Offset.X) <= HalfSize && FMath::Abs(Offset.Y) <= HalfSize;
+		Actor->SetActorHiddenInGame(bShowOnlyCurrentRoom && !bInside);
+	};
+	UWorld* World = GetWorld();
+	for (TActorIterator<APickupBase> It(World); It; ++It)
+	{
+		UpdateActor(*It);
+	}
+	for (TActorIterator<AZombieEscapeEnemyBase> It(World); It; ++It)
+	{
+		UpdateActor(*It);
+	}
+	for (TActorIterator<AZombieEscapeProjectile> It(World); It; ++It)
+	{
+		UpdateActor(*It);
+	}
+	if (ExitPortal != nullptr)
+	{
+		UpdateActor(ExitPortal);
+	}
 }
 
 bool ADungeonGenerator::IsRoomDiscovered(const FIntPoint& Cell) const

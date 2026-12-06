@@ -19,7 +19,7 @@ class ZOMBIEESCAPE_API ALevelExitPortal : public AActor
 public:
 	ALevelExitPortal();
 
-	void SetGenerator(ADungeonGenerator* InGenerator) { Generator = InGenerator; }
+	void SetGenerator(ADungeonGenerator* InGenerator);
 
 protected:
 	virtual void BeginPlay() override;

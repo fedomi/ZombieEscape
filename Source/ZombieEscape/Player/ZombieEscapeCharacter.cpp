@@ -107,10 +107,10 @@ AZombieEscapeCharacter::AZombieEscapeCharacter()
 	CameraBoom->SetUsingAbsoluteRotation(true);
 	// Absolute location too: UpdateCamera places it over the current room.
 	CameraBoom->SetUsingAbsoluteLocation(true);
-	// 55 deg pitch, camera ~15.9 m above the character (arm length = height / sin(55)): high enough to see
-	// the north doorway of the room.
+	// 55 deg pitch, camera ~17.5 m above the character (arm length = height / sin(55)): the whole room and its
+	// north doorway fit in view.
 	CameraBoom->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
-	CameraBoom->TargetArmLength = 1942.5f;
+	CameraBoom->TargetArmLength = 2136.75f;
 	// The tilted camera sees ~6 m behind the player and ~9.5 m ahead: shift the framing 1.75 m south
 	// (world space, so it doesn't turn with the character) to balance it to ~7.7 m each way.
 	CameraBoom->TargetOffset = FVector(-175.f, 0.f, 0.f);

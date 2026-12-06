@@ -40,6 +40,11 @@ ALevelExitPortal::ALevelExitPortal()
 	}
 }
 
+void ALevelExitPortal::SetGenerator(ADungeonGenerator* InGenerator)
+{
+	Generator = InGenerator;
+}
+
 void ALevelExitPortal::BeginPlay()
 {
 	Super::BeginPlay();

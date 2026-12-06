@@ -137,6 +137,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation")
 	bool bUseFixedSeed = false;
 
+	/** Only the room the player is in is drawn (with its enemies, pickups and portal); the rest stay hidden. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	bool bShowOnlyCurrentRoom = true;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Generation", meta = (EditCondition = "bUseFixedSeed"))
 	int32 FixedSeed = 12345;
 
@@ -223,6 +227,8 @@ private:
 	void ClearLevel();
 	void SpawnRooms();
 	void MovePlayerToStart();
+	/** Shows the current room and what stands inside it, and hides every other room (bShowOnlyCurrentRoom). */
+	void UpdateRoomVisibility();
 	void UpdateNavigationBounds();
 	void FinishAdvance();
 	/** Screen is black: swap to the next level. */
