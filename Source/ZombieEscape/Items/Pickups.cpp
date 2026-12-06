@@ -8,6 +8,7 @@
 #include "Core/ZombieEscapeGameMode.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
 #include "Player/ZombieEscapeCharacter.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Items/PassiveItemData.h"
@@ -140,12 +141,20 @@ ACoinPickup::ACoinPickup()
 	Mesh->SetRelativeRotation(FRotator(0.f, 0.f, 90.f));
 	SpinSpeed = 180.f;
 	bMagnetic = true;
+
+	// Created by Tools/Python/setup_coin_material.py.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CoinMat(TEXT("/Game/Art/Materials/M_CoinGlow.M_CoinGlow"));
+	CoinMaterial = CoinMat.Object;
 }
 
 void ACoinPickup::BeginPlay()
 {
 	Super::BeginPlay();
-	SetMeshColor(FLinearColor(1.f, 0.75f, 0.05f));
+	if (CoinMaterial != nullptr)
+	{
+		Mesh->SetMaterial(0, CoinMaterial);
+	}
+	SetMeshColor(CoinColor);
 }
 
 bool ACoinPickup::ApplyPickup(AZombieEscapeCharacter* Character)

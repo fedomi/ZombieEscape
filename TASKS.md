@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] Las monedas deben ser de un amarillo brillante, para que se vea a simple vista qué son.
 
 ## Más adelante (no hacer todavía)
 
@@ -35,3 +34,4 @@ Cómo escribir una tarea:
 - Suelo con colores apagados para que destaquen enemigos y props: colores de tema más grises (musgo, violeta grisáceo, arenisca) y salas especiales más oscuras y desaturadas (`SpecialFloorBrightness` 0,4, `SpecialFloorDesaturation` 0,5).
 - MCP de Blender conectado: Blender 5.3 instalado con el addon MCP for Blender activado (`Tools/Blender/install_blender_mcp_addon.py`) y servidor `mcp-for-blender` en `.mcp.json` (con `uv`, sin telemetría). Uso explicado en `CLAUDE.md`.
 - Transición entre niveles: al cruzar el portal la pantalla (HUD incluido) funde a negro en 0,6 s, se genera el siguiente nivel, se muestra «Nivel N» con su título durante 2 s (El Bosque, El Cementerio, Las Mazmorras, Las Profundidades, El Abismo) y vuelve a fundir en 0,6 s; sin control del jugador mientras tanto. Tiempos y títulos en el generador (`Dungeon|Transition`).
+- Monedas amarillo brillante: material sin iluminación `M_CoinGlow` (`setup_coin_material.py`) teñido con `CoinColor`; antes el cilindro usaba la rejilla gris del motor. Al no tener iluminación, el post-proceso toon no lo apaga.

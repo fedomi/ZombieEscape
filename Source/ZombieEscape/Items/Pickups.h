@@ -8,6 +8,7 @@
 
 class UWeaponData;
 class UPassiveItemData;
+class UMaterialInterface;
 
 /** Weapon lying on the floor. Interact to take it: it fills an empty slot or replaces the active weapon. */
 UCLASS(Blueprintable)
@@ -81,6 +82,14 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "1"))
 	int32 Value = 1;
+
+	/** Unlit (glowing) material so coins read at a glance over the toon-shaded rooms. Tinted with CoinColor. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	TObjectPtr<UMaterialInterface> CoinMaterial;
+
+	/** Bright yellow; values above 1 glow a little with the bloom. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	FLinearColor CoinColor = FLinearColor(1.5f, 1.2f, 0.f);
 };
 
 /** Restores health. */
