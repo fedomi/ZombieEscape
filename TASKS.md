@@ -9,7 +9,9 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-
+- [ ] Conecta un MCP de Blender al proyecto, para que pueda pedirte la creación de assets.
+- [ ] Haz que entre nivel y nivel haya un fundido a negro y se muestre un texto con el título del siguiente nivel.
+- [ ] Las monedas deben ser de un amarillo brillante, para que se vea a simple vista qué son.
 
 ## Más adelante (no hacer todavía)
 
@@ -32,3 +34,4 @@ Cómo escribir una tarea:
 - Estilo toon: post-proceso `M_PP_Toon` (3 niveles de luz planos y colores pastel, ajustable en `MI_PP_Toon`) y `L_Dungeon` sin sombras, sin Lumen, sin AO ni viñeteado (`setup_toon_style.py`).
 - Estilo toon con colores más vivos: sin aclarado pastel y con más saturación (`PastelAmount` 0, `Desaturation` -0,4, `Brightness` 0,9).
 - Suelo de colores vivos: nuevo material `M_RoomFloor` (el cubo usaba la rejilla del motor y el tinte por tipo de sala no se veía). Las salas de combate usan el color de suelo de su tema (`FloorColor`: bosque verde, cementerio violeta, mazmorra arena) y las especiales su color de tipo (`SpecialFloorBrightness`).
+- Suelo con colores apagados para que destaquen enemigos y props: colores de tema más grises (musgo, violeta grisáceo, arenisca) y salas especiales más oscuras y desaturadas (`SpecialFloorBrightness` 0,4, `SpecialFloorDesaturation` 0,5).

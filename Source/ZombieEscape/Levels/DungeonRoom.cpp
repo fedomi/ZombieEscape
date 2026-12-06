@@ -107,7 +107,7 @@ void ADungeonRoom::BuildGeometry()
 	// Combat rooms take the theme's floor colour; special rooms show their type colour.
 	const FLinearColor FloorColor = (RoomData.Type == EDungeonRoomType::Combat && Theme != nullptr)
 		? Theme->FloorColor
-		: GetRoomTypeColor(RoomData.Type) * SpecialFloorBrightness;
+		: GetRoomTypeColor(RoomData.Type).Desaturate(SpecialFloorDesaturation) * SpecialFloorBrightness;
 	UStaticMeshComponent* Floor = AddBox(TEXT("Floor"), FVector(0.f, 0.f, -10.f), FVector(RoomSize, RoomSize, 20.f), FloorColor);
 	if (FloorMaterial != nullptr)
 	{

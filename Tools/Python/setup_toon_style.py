@@ -44,9 +44,9 @@ FLOOR_MATERIAL_NAME = "M_RoomFloor"
 FLOOR_ROUGHNESS = 0.9
 THEME_PATH = "/Game/Levels/Themes"
 THEME_FLOOR_COLORS = {
-    "DA_Theme_Forest": (0.08, 0.18, 0.05),     # Grass green.
-    "DA_Theme_Graveyard": (0.14, 0.11, 0.20),  # Dusk violet.
-    "DA_Theme_Dungeon": (0.24, 0.15, 0.08),    # Warm sandstone.
+    "DA_Theme_Forest": (0.10, 0.13, 0.08),     # Muted moss green.
+    "DA_Theme_Graveyard": (0.11, 0.10, 0.13),  # Muted dusk violet.
+    "DA_Theme_Dungeon": (0.15, 0.12, 0.09),    # Muted sandstone.
 }
 
 # Map post-process (inside the existing unbound volume).

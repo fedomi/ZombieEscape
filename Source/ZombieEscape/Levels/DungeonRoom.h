@@ -115,7 +115,11 @@ protected:
 
 	/** Special rooms (start, boss, shop...) tint the floor with their type colour times this. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry", meta = (ClampMin = "0"))
-	float SpecialFloorBrightness = 0.6f;
+	float SpecialFloorBrightness = 0.4f;
+
+	/** How much of the special rooms' type colour saturation is removed on the floor (0 = full colour). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry", meta = (ClampMin = "0", ClampMax = "1"))
+	float SpecialFloorDesaturation = 0.5f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	FLinearColor WallColor = FLinearColor(0.18f, 0.17f, 0.16f);
