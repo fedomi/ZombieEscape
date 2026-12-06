@@ -47,8 +47,18 @@ ADungeonRoom::ADungeonRoom()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FloorMat(TEXT("/Game/Art/Materials/M_RoomFloor.M_RoomFloor"));
 	FloorMaterial = FloorMat.Object;
 
+	// Created by Tools/Python/setup_door_light.py.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LightMat(TEXT("/Game/Art/Materials/M_DoorLight.M_DoorLight"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SpillMat(TEXT("/Game/Art/Materials/M_DoorLightSpill.M_DoorLightSpill"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	DoorLightMaterial = LightMat.Object;
+	DoorSpillMaterial = SpillMat.Object;
+	DoorLightPlane = Plane.Object;
+
 	Doors.SetNum(DungeonDirection::Count);
 	DoorClosedVisuals.SetNum(DungeonDirection::Count);
+	DoorLights.SetNum(DungeonDirection::Count);
+	DoorSpills.SetNum(DungeonDirection::Count);
 }
 
 FLinearColor ADungeonRoom::GetRoomTypeColor(EDungeonRoomType Type)
@@ -170,6 +180,7 @@ void ADungeonRoom::BuildGeometry()
 		// Real door: hidden while open, shown and blocking while the room is being fought.
 		UStaticMeshComponent* Door = AddBox(GapName, WallCenter, SizeFor(DoorWidth) * FVector(1.f, 1.f, 0.9f), DoorColor);
 		Doors[DirIndex] = Door;
+		AddDoorLight(DirIndex);
 		if (bThemed)
 		{
 			BuildThemedSide(Direction, true, true);
@@ -181,6 +192,35 @@ void ADungeonRoom::BuildGeometry()
 
 	SpawnProps();
 	SetDoorsClosed(false);
+}
+
+void ADungeonRoom::AddDoorLight(int32 DirIndex)
+{
+	if (DoorLightPlane == nullptr)
+	{
+		return;
+	}
+	const FVector Normal = DungeonDirection::ToVector(EDungeonDirection(DirIndex));
+	const float Half = RoomSize * 0.5f;
+	// The plane's U runs along its X axis and the materials are brightest at U = 0, so X points away from the door.
+	auto AddPlane = [&](const TCHAR* Prefix, UMaterialInterface* Material, const FLinearColor& Color, float Length, float Z, bool bOutward)
+	{
+		if (Material == nullptr || Length <= 0.f)
+		{
+			return static_cast<UStaticMeshComponent*>(nullptr);
+		}
+		const FVector Away = bOutward ? Normal : -Normal;
+		const FVector Center = Normal * Half + Away * (Length * 0.5f) + FVector(0.f, 0.f, Z);
+		UStaticMeshComponent* Plane = AddMeshPiece(*FString::Printf(TEXT("%s_%d"), Prefix, DirIndex), DoorLightPlane, Center,
+			FRotator(0.f, Away.Rotation().Yaw, 0.f), FVector(Length / 100.f, DoorWidth / 100.f, 1.f), false);
+		Plane->SetCastShadow(false);
+		Plane->SetCanEverAffectNavigation(false);
+		Plane->SetMaterial(0, Material);
+		UCombatLibrary::TintMesh(Plane, Color);
+		return Plane;
+	};
+	DoorLights[DirIndex] = AddPlane(TEXT("DoorLight"), DoorLightMaterial, DoorLightColor, DoorLightLength, 0.5f, true);
+	DoorSpills[DirIndex] = AddPlane(TEXT("DoorSpill"), DoorSpillMaterial, DoorSpillColor, DoorSpillLength, 1.f, false);
 }
 
 bool ADungeonRoom::HasThemedArchitecture() const
@@ -369,6 +409,16 @@ void ADungeonRoom::SetDoorsClosed(bool bClosedForFight)
 		if (UStaticMeshComponent* Visual = DoorClosedVisuals[Index])
 		{
 			Visual->SetVisibility(bClosed);
+		}
+		// Light comes in through open doors. The strip beyond lies over the neighbour room, so it is only drawn
+		// while that room is hidden.
+		if (UStaticMeshComponent* Light = DoorLights[Index])
+		{
+			Light->SetVisibility(!bClosed && Gen != nullptr && Gen->IsShowingOnlyCurrentRoom());
+		}
+		if (UStaticMeshComponent* Spill = DoorSpills[Index])
+		{
+			Spill->SetVisibility(!bClosed);
 		}
 	}
 }

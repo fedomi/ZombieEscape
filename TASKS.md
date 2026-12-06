@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] Al limpiar una habitación, cuando se abren las puertas quiero que se vea un efecto como de que entra luz por la puerta, en lugar de que se vea negro al otro lado.
 - [ ] Haz un modelo 3D sencillo para cada uno de los objetos, que sea descriptivo para con su nombre. También para los pickup items (munición de cada tipo, etc.) que falten por tener un modelo 3D.
 - [ ] Pon un fondo semitransparente a los textos de descripción de objetos.
 
@@ -49,3 +48,4 @@ Cómo escribir una tarea:
 - Sin retroceso de cámara al disparar (ninguna arma): el golpe de cámara por disparo queda desactivado (`bCameraRecoilOnFire` en el personaje). La cámara solo tiembla con explosiones y golpes de jefe, y al recibir daño como antes.
 - Pedestal de piedra: modelo de Blender (`SourceArt/Pedestal`, 55 cm, zócalo octogonal, columna y losa) importado con `setup_item_meshes.py`. El pedestal pasa a `APickupBase` (`SetOnPedestal`, `PedestalColor`, `PedestalItemHeight`): lo usan los objetos pasivos (tesoro, jefe, tienda) y ahora todos los artículos de la tienda, también armas, botiquines y munición.
 - Sin vibración de cámara al recibir daño (`bCameraShakeOnDamage` en el personaje, desactivado): la cámara solo tiembla con explosiones y golpes de jefe.
+- Luz por las puertas abiertas: al otro lado de cada puerta abierta se ve una franja de luz cálida en el suelo que se desvanece hacia el negro en 3,5 m, y dentro de la sala un brillo suave junto a la puerta; las dos parpadean despacio. Materiales `M_DoorLight` y `M_DoorLightSpill` (`setup_door_light.py`), ajustes en la sala (`Room|DoorLight`). Las puertas cerradas o con llave no tienen luz.

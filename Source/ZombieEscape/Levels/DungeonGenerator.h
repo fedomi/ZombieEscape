@@ -96,6 +96,9 @@ public:
 	/** True while the door on side Direction of Cell leads into (or out of) a treasure room that is still locked. */
 	bool IsDoorLocked(const FIntPoint& Cell, EDungeonDirection Direction) const;
 
+	/** Whether rooms other than the current one are hidden (bShowOnlyCurrentRoom). */
+	bool IsShowingOnlyCurrentRoom() const { return bShowOnlyCurrentRoom; }
+
 	/** Hint for the locked door within reach of the player; empty when there is none. */
 	UFUNCTION(BlueprintPure, Category = "Dungeon")
 	FText GetLockedDoorPrompt(const AZombieEscapeCharacter* Player) const;

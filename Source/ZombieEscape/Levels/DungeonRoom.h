@@ -130,6 +130,36 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	FLinearColor DoorColor = FLinearColor(0.45f, 0.08f, 0.05f);
 
+	// --- Door light ---
+
+	/** Opaque unlit strip on the floor beyond an open doorway, fading to the black background (M_DoorLight). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight")
+	TObjectPtr<UMaterialInterface> DoorLightMaterial;
+
+	/** Additive glow on the room's own floor inside an open doorway (M_DoorLightSpill). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight")
+	TObjectPtr<UMaterialInterface> DoorSpillMaterial;
+
+	/** Flat mesh for both (engine plane: 100 cm, U along X). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight")
+	TObjectPtr<UStaticMesh> DoorLightPlane;
+
+	/** Warm white of the light beyond the doorway. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight")
+	FLinearColor DoorLightColor = FLinearColor(1.f, 0.85f, 0.6f);
+
+	/** Glow added to the room's floor, weaker so the floor colour still shows. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight")
+	FLinearColor DoorSpillColor = FLinearColor(0.35f, 0.28f, 0.18f);
+
+	/** How far the light reaches beyond the doorway, in cm. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight", meta = (ClampMin = "0"))
+	float DoorLightLength = 350.f;
+
+	/** How far the glow reaches into the room, in cm. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight", meta = (ClampMin = "0"))
+	float DoorSpillLength = 260.f;
+
 	// --- Props ---
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props")
@@ -183,6 +213,9 @@ private:
 	/** Whether the theme provides the walls (the cubes then only collide). */
 	bool HasThemedArchitecture() const;
 
+	/** Light strip beyond the doorway and glow inside it, on side DirIndex (shown while the door is open). */
+	void AddDoorLight(int32 DirIndex);
+
 	/** Theme walls and door arches over one side of the room. */
 	void BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor);
 	void SpawnProps();
@@ -200,6 +233,13 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Room")
 	TObjectPtr<UBoxComponent> InteriorTrigger;
+
+	/** Light beyond each open door and glow inside it, per side (null where there is no door). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> DoorLights;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> DoorSpills;
 
 	/** Door blockers on connected sides (null where there is no door). */
 	UPROPERTY(Transient)
