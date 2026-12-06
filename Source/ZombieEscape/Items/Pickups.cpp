@@ -186,18 +186,43 @@ bool ACoinPickup::ApplyPickup(AZombieEscapeCharacter* Character)
 
 AHealthPickup::AHealthPickup()
 {
+	// Blender model imported by Tools/Python/setup_item_meshes.py: 40 x 30 x 20 cm white box with a red cross.
+	// Falls back to a red engine sphere.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MedkitMesh(TEXT("/Game/Art/Medkit/SM_Medkit.SM_Medkit"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (SphereMesh.Succeeded())
+	if (MedkitMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(MedkitMesh.Object);
+		Mesh->SetRelativeScale3D(FVector::OneVector);
+	}
+	else if (SphereMesh.Succeeded())
 	{
 		Mesh->SetStaticMesh(SphereMesh.Object);
+		Mesh->SetRelativeScale3D(FVector(0.3f));
 	}
-	Mesh->SetRelativeScale3D(FVector(0.3f));
+
+	// Created by Tools/Python/setup_toon_style.py: lit flat colour with a "Color" parameter.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LitMaterial(TEXT("/Game/Art/Materials/M_RoomFloor.M_RoomFloor"));
+	MedkitMaterial = LitMaterial.Object;
 }
 
 void AHealthPickup::BeginPlay()
 {
 	Super::BeginPlay();
-	SetMeshColor(FLinearColor(0.9f, 0.1f, 0.15f));
+	// Slot 0 is the box, slot 1 the cross; the fallback sphere has a single slot and shows as a red ball.
+	const bool bMedkitModel = Mesh->GetNumMaterials() > 1;
+	if (bMedkitModel && MedkitMaterial != nullptr)
+	{
+		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+		{
+			Mesh->SetMaterial(Slot, MedkitMaterial);
+		}
+	}
+	SetMeshColor(bMedkitModel ? BoxColor : CrossColor);
+	if (bMedkitModel)
+	{
+		UCombatLibrary::TintMesh(Mesh, CrossColor, 1);
+	}
 }
 
 FText AHealthPickup::GetPromptText() const

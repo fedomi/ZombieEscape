@@ -122,6 +122,16 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "1"))
 	float HealAmount = 25.f;
+
+	/** Lit material on both slots of the medkit model (box and cross), tinted through its "Color" parameter. */
+	UPROPERTY(EditDefaultsOnly, Category = "Pickup")
+	TObjectPtr<UMaterialInterface> MedkitMaterial;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Pickup")
+	FLinearColor BoxColor = FLinearColor(0.9f, 0.9f, 0.88f);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Pickup")
+	FLinearColor CrossColor = FLinearColor(0.85f, 0.03f, 0.03f);
 };
 
 /** Passive item lying on a pedestal (treasure room, boss reward, shop). Interact to take it. */
