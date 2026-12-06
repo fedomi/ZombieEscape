@@ -65,7 +65,8 @@ AZombieBoss::AZombieBoss()
 	Poison.Magnitude = 4.f;
 	PoisonEffects.Add(Poison);
 
-	// Bosses always pay out: coins, a heal and a passive item.
+	// Bosses always pay out coins and a heal. Their passive item is left by the dungeon generator in front of the
+	// exit portal (ADungeonGenerator::BossRewardClass), not where they die.
 	LootTable.Reset();
 	FLootEntry Coins;
 	Coins.PickupClass = ACoinPickup::StaticClass();
@@ -77,10 +78,6 @@ AZombieBoss::AZombieBoss()
 	Health.PickupClass = AHealthPickup::StaticClass();
 	Health.Chance = 1.f;
 	LootTable.Add(Health);
-	FLootEntry Item;
-	Item.PickupClass = APassiveItemPickup::StaticClass();
-	Item.Chance = 1.f;
-	LootTable.Add(Item);
 }
 
 void AZombieBoss::BeginPlay()

@@ -10,6 +10,7 @@
 #include "Core/GameFeedback.h"
 #include "Engine/World.h"
 #include "Items/PickupBase.h"
+#include "Items/Pickups.h"
 #include "Kismet/GameplayStatics.h"
 #include "Levels/DungeonRoom.h"
 #include "Levels/LevelExitPortal.h"
@@ -34,6 +35,7 @@ ADungeonGenerator::ADungeonGenerator()
 
 	DefaultRoomClass = ADungeonRoom::StaticClass();
 	ExitPortalClass = ALevelExitPortal::StaticClass();
+	BossRewardClass = APassiveItemPickup::StaticClass();
 
 	// Themes created by Tools/Python/setup_kenney_assets.py: forest, graveyard, then the dungeon.
 	static ConstructorHelpers::FObjectFinder<URoomThemeData> ForestTheme(TEXT("/Game/Levels/Themes/DA_Theme_Forest.DA_Theme_Forest"));
@@ -391,6 +393,10 @@ void ADungeonGenerator::NotifyBossRoomCleared(ADungeonRoom* Room)
 	if (ExitPortal != nullptr)
 	{
 		ExitPortal->SetGenerator(this);
+	}
+	if (BossRewardClass != nullptr)
+	{
+		GetWorld()->SpawnActor<APickupBase>(BossRewardClass, Location + BossRewardOffset, FRotator::ZeroRotator, SpawnParams);
 	}
 	UE_LOG(LogZombieEscape, Log, TEXT("Boss of level %d defeated: exit open."), CurrentLevel);
 }

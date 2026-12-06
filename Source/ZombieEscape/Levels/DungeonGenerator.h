@@ -9,6 +9,7 @@
 
 class ADungeonRoom;
 class ALevelExitPortal;
+class APickupBase;
 class URoomThemeData;
 class ANavMeshBoundsVolume;
 class AZombieEscapeEnemyBase;
@@ -151,6 +152,14 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
 	TSubclassOf<ALevelExitPortal> ExitPortalClass;
+
+	/** Reward left in front of the exit portal when the boss dies (the boss itself drops no item). None = no reward. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	TSubclassOf<APickupBase> BossRewardClass;
+
+	/** Where the boss reward appears, relative to the exit portal. -X is towards the camera: in front of the trapdoor. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	FVector BossRewardOffset = FVector(-260.f, 0.f, 0.f);
 
 	/** Room look per level (index 0 = level 1). Levels past the end use the last theme; none = plain cubes. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
