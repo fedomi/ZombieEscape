@@ -63,8 +63,7 @@ void AZombieEscapeProjectile::Launch(const FVector& Direction, const FProjectile
 	StartLocation = GetActorLocation();
 
 	CollisionComponent->SetSphereRadius(FMath::Max(1.f, Params.Radius));
-	VisualMesh->SetRelativeScale3D(FVector(FMath::Max(1.f, Params.Radius) / 60.f));
-	UCombatLibrary::TintMesh(VisualMesh, Params.Color);
+	ApplyVisuals();
 
 	const FVector FlatDirection = Direction.GetSafeNormal2D();
 	if (!FlatDirection.IsNearlyZero())
@@ -74,6 +73,17 @@ void AZombieEscapeProjectile::Launch(const FVector& Direction, const FProjectile
 		ProjectileMovement->Velocity = FlatDirection * Params.Speed;
 		SetActorRotation(FlatDirection.Rotation());
 	}
+}
+
+void AZombieEscapeProjectile::ApplyVisuals()
+{
+	VisualMesh->SetRelativeScale3D(FVector(FMath::Max(1.f, Params.Radius) / 60.f));
+	UCombatLibrary::TintMesh(VisualMesh, Params.Color);
+}
+
+float AZombieEscapeProjectile::GetTravelFraction() const
+{
+	return Params.Range > 0.f ? FMath::Clamp(FVector::Dist2D(StartLocation, GetActorLocation()) / Params.Range, 0.f, 1.f) : 1.f;
 }
 
 void AZombieEscapeProjectile::Tick(float DeltaSeconds)

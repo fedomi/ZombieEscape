@@ -58,6 +58,14 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
+	/** Sizes and tints the visual mesh from Params when launched. Default: a sphere as wide as the collision. */
+	virtual void ApplyVisuals();
+
+	/** Fraction of the max range travelled so far (0 at the muzzle, 1 when it vanishes). */
+	float GetTravelFraction() const;
+
+	UStaticMeshComponent* GetVisualMesh() const { return VisualMesh; }
+
 private:
 	UFUNCTION()
 	void OnProjectileHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,

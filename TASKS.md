@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] Cambia las balas del lanzallamas por fuegos.
 - [ ] Cambia la bola que representa un objeto curativo por un modelo de un botiquín básico (Puede ser una caja blanca con una cruz roja en el centro).
 - [ ] Aleja la cámara un 10%. Oculta las demás habitaciones y deja solo a la vista la habitación en la que está el jugador.
 - [ ] Introduce el concepto de llaves como objeto que pueden dejar caer los enemigos al morir. La habitación del tesoro debe ser abierta gastando una llave. Se puede abrir pulsando la E cerca de la puerta cuando se han eliminado todos los enemigos de la habitación por la que se entra.
@@ -45,3 +44,4 @@ Cómo escribir una tarea:
 - Moneda 1,6 veces más grande (`CoinScale`, 40 cm) y con la estrella en otro color: en Blender las caras de la estrella tienen su propia ranura de material y `ACoinPickup` las tiñe de naranja oscuro (`StarColor`) sobre el amarillo brillante. A la distancia de juego (unos 21 px) la estrella se distingue; con un material con luz no se leía.
 - Fondo negro: el post-proceso toon pinta de negro todo lo que está más lejos de 1 km (`BackgroundDepth`, `BackgroundColor` en `MI_PP_Toon`), así que el cielo azul ya no se ve alrededor de las salas; la luz ambiente sigue igual.
 - Objeto del jefe delante de la trampilla: el jefe ya no lo suelta al morir; el generador lo coloca 2,6 m por delante del portal (hacia la cámara) al abrir la salida (`BossRewardClass`, `BossRewardOffset`).
+- Lanzallamas con llamas: nuevo proyectil `AFlameProjectile` con un modelo de llama low-poly de Blender (`SourceArt/Flame`, capa naranja y núcleo amarillo, sin iluminación) que se alarga hacia atrás, crece al avanzar (`StartScale` 0,6 → `EndScale` 1,4), parpadea y gira. `setup_flame_projectile.py` importa el modelo y se lo asigna al lanzallamas.
