@@ -12,7 +12,9 @@ How the material works (HDR scene colour, before tonemapping):
     level   = lerp(ShadowFloor, 1, (band - 1) / (Bands - 1))      # 3 flat levels by default
     pastel  = desaturate(lerp(DiffuseColor, white, PastelAmount), Desaturation)
     output  = pastel * level * LightReference * Brightness
-Pixels without a G-buffer colour (sky, unlit effects) keep the original image.
+Pixels without a G-buffer colour (unlit effects) keep the original image. The sky (anything farther than
+BackgroundDepth) is painted BackgroundColor, black by default, so only the rooms show; the sky light still captures
+the real sky, so the ambient light does not change.
 
 Tune MI_PP_Toon's parameters in the editor; re-running this script resets the parent material but keeps the
 instance's overrides. Idempotent.
@@ -36,7 +38,9 @@ PARAMS = {
     "PastelAmount": 0.0,     # How much every colour is lifted towards white (pastel).
     "Desaturation": -0.4,    # Saturation removed; negative values make colours more vivid.
     "Brightness": 0.9,       # Final multiplier.
+    "BackgroundDepth": 100000.0,  # Pixels farther than this (cm) are background: the sky around the rooms.
 }
+BACKGROUND_COLOR = unreal.LinearColor(0.0, 0.0, 0.0, 1.0)
 
 # Room floor: material tinted per room, and combat-room floor colour of each theme (linear colour).
 FLOOR_MATERIAL_PATH = "/Game/Art/Materials"
@@ -176,7 +180,26 @@ def build_material():
     g.link(scene, result, "A")
     g.link(toon, result, "B")
     g.link(surface_mask, result, "Alpha")
-    mel.connect_material_property(result, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    # Background (sky, far away): flat BackgroundColor instead of the blue atmosphere.
+    depth = g.node(unreal.MaterialExpressionSceneTexture, 700, scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH)
+    depth_r = g.node(unreal.MaterialExpressionComponentMask, 900, r=True, g=False, b=False, a=False)
+    g.link(depth, depth_r, "", "Color")
+    background_depth = g.param("BackgroundDepth", 900)
+    beyond = g.node(unreal.MaterialExpressionSubtract, 1100)
+    g.link(depth_r, beyond, "A")
+    g.link(background_depth, beyond, "B")
+    background_mask = g.node(unreal.MaterialExpressionSaturate, 1300)
+    g.link(beyond, background_mask)
+    background_color = g.node(unreal.MaterialExpressionVectorParameter, 1100,
+                              parameter_name="BackgroundColor", default_value=BACKGROUND_COLOR)
+    background_rgb = g.node(unreal.MaterialExpressionComponentMask, 1300, r=True, g=True, b=True, a=False)
+    g.link(background_color, background_rgb)
+    final = g.node(unreal.MaterialExpressionLinearInterpolate, 1500)
+    g.link(result, final, "A")
+    g.link(background_rgb, final, "B")
+    g.link(background_mask, final, "Alpha")
+    mel.connect_material_property(final, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
     mel.recompile_material(material)
     eal.save_loaded_asset(material)

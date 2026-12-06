@@ -9,6 +9,13 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
+- [ ] El item después del boss de cada nivel aparecerá delante de la trampilla para bajar al siguiente, no donde muere el boss.
+- [ ] Cambia las balas del lanzallamas por fuegos.
+- [ ] Cambia la bola que representa un objeto curativo por un modelo de un botiquín básico (Puede ser una caja blanca con una cruz roja en el centro).
+- [ ] Aleja la cámara un 10%. Oculta las demás habitaciones y deja solo a la vista la habitación en la que está el jugador.
+- [ ] Introduce el concepto de llaves como objeto que pueden dejar caer los enemigos al morir. La habitación del tesoro debe ser abierta gastando una llave. Se puede abrir pulsando la E cerca de la puerta cuando se han eliminado todos los enemigos de la habitación por la que se entra.
+- [ ] Elimina el retroceso de la cámara al disparar la pistola. Esta no debe vibrar al disparar. Mantenlo solo cuando hay explosiones.
+- [ ] Haz un modelo de un pedestal de piedra para poner los objetos de tienda y de habitación del tesoro sobre él.
 
 ## Más adelante (no hacer todavía)
 
@@ -37,3 +44,4 @@ Cómo escribir una tarea:
 - Monedas amarillo brillante: material sin iluminación `M_CoinGlow` (`setup_coin_material.py`) teñido con `CoinColor`; antes el cilindro usaba la rejilla gris del motor. Al no tener iluminación, el post-proceso toon no lo apaga.
 - Moneda con el modelo de Blender (`SourceArt/Coin`, importado con `setup_coin_mesh.py`) en vez del cilindro, a su tamaño de 25 cm, inclinada 30° (`CoinTilt`) y girando sobre el eje vertical: desde la cámara se ve siempre como un disco o una elipse amarilla, nunca de canto. El giro de todos los pickups pasa a ser sobre el eje vertical. A la distancia de juego la moneda ocupa unos 13 px y la estrella en relieve no se distingue.
 - Moneda 1,6 veces más grande (`CoinScale`, 40 cm) y con la estrella en otro color: en Blender las caras de la estrella tienen su propia ranura de material y `ACoinPickup` las tiñe de naranja oscuro (`StarColor`) sobre el amarillo brillante. A la distancia de juego (unos 21 px) la estrella se distingue; con un material con luz no se leía.
+- Fondo negro: el post-proceso toon pinta de negro todo lo que está más lejos de 1 km (`BackgroundDepth`, `BackgroundColor` en `MI_PP_Toon`), así que el cielo azul ya no se ve alrededor de las salas; la luz ambiente sigue igual.
