@@ -27,6 +27,10 @@ python Tools/Python/ue_remote.py --file Tools/Python/<script>.py
 
 Requiere el editor abierto y Remote Execution activado en Project Settings > Plugins > Python.
 
+## Blender (MCP)
+
+`.mcp.json` conecta el servidor MCP de Blender (`mcp-for-blender`, lanzado con `python -m uv tool run`, telemetría desactivada) para crear assets. Necesita Blender 5.3 abierto con el addon conectado: barra lateral del visor 3D (N) > MCP for Blender > Connect to MCP server. El addon se instala con `Tools/Blender/install_blender_mcp_addon.py` (ver su cabecera). Los modelos hechos en Blender se exportan a FBX en `SourceArt/` y se importan con un script de `Tools/Python/`, como el resto de assets.
+
 ## Tests
 
 Hay tests de automatización con el prefijo `ZombieEscape.` (por ejemplo `ZombieEscape.Dungeon.Layout`). Para lanzarlos sin abrir el editor:
