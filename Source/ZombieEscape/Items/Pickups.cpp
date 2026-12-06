@@ -131,14 +131,20 @@ bool AAmmoPickup::CanBeAttractedBy(const AZombieEscapeCharacter* Character) cons
 
 ACoinPickup::ACoinPickup()
 {
+	// Blender model (rim and embossed star), imported by Tools/Python/setup_coin_mesh.py: 25 cm wide, lying flat.
+	// Falls back to a flattened engine cylinder of the same size.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CoinMesh(TEXT("/Game/Art/Coin/SM_Coin.SM_Coin"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (CylinderMesh.Succeeded())
+	if (CoinMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CoinMesh.Object);
+		Mesh->SetRelativeScale3D(FVector::OneVector);
+	}
+	else if (CylinderMesh.Succeeded())
 	{
 		Mesh->SetStaticMesh(CylinderMesh.Object);
+		Mesh->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.05f));
 	}
-	// Coin standing on its edge so the spin is visible from above.
-	Mesh->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.05f));
-	Mesh->SetRelativeRotation(FRotator(0.f, 0.f, 90.f));
 	SpinSpeed = 180.f;
 	bMagnetic = true;
 
@@ -150,6 +156,8 @@ ACoinPickup::ACoinPickup()
 void ACoinPickup::BeginPlay()
 {
 	Super::BeginPlay();
+	// Tilted towards the sky: spinning around the vertical axis, the face stays readable from the top-down camera.
+	Mesh->SetRelativeRotation(FRotator(0.f, 0.f, CoinTilt));
 	if (CoinMaterial != nullptr)
 	{
 		Mesh->SetMaterial(0, CoinMaterial);

@@ -52,7 +52,8 @@ void APickupBase::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	const double Now = GetWorld()->GetTimeSeconds();
-	Mesh->AddLocalRotation(FRotator(0.f, SpinSpeed * DeltaSeconds, 0.f));
+	// Around the vertical axis, whatever the mesh's own tilt (a tilted coin flips instead of rolling in place).
+	Mesh->AddRelativeRotation(FRotator(0.f, SpinSpeed * DeltaSeconds, 0.f));
 	Mesh->SetRelativeLocation(BaseMeshLocation + FVector(0.f, 0.f, FMath::Sin(Now * 3.0) * BobHeight));
 
 	UpdateMagnet(DeltaSeconds);

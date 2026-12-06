@@ -90,6 +90,10 @@ protected:
 	/** Bright yellow; values above 1 glow a little with the bloom. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
 	FLinearColor CoinColor = FLinearColor(1.5f, 1.2f, 0.f);
+
+	/** Degrees the coin leans from lying flat (90 = on its edge). It spins around the vertical axis. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0", ClampMax = "90"))
+	float CoinTilt = 30.f;
 };
 
 /** Restores health. */
