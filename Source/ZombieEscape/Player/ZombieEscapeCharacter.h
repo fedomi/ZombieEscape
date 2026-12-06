@@ -156,6 +156,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float RoomCameraMoveTime = 0.35f;
 
+	/** Kick the camera on every shot (weapon RecoilStrength). Off: the camera only shakes with explosions and slams. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
+	bool bCameraRecoilOnFire = false;
+
 	/** Weapon given at the start of a run. A built-in pistol is used if the asset is missing. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	TObjectPtr<UWeaponData> StartingWeapon;

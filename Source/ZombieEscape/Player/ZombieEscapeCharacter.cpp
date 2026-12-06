@@ -477,7 +477,7 @@ void AZombieEscapeCharacter::UpdateFiring()
 
 	// The weapon owns cadence and ammo; holding fire with an empty weapon simply does nothing.
 	const FVector Direction = AimDirection.IsNearlyZero() ? GetActorForwardVector() : AimDirection;
-	if (WeaponInventory->FireActiveWeapon(Direction))
+	if (WeaponInventory->FireActiveWeapon(Direction) && bCameraRecoilOnFire)
 	{
 		const AWeaponBase* Weapon = WeaponInventory->GetActiveWeapon();
 		const UWeaponData* Data = Weapon ? Weapon->GetWeaponData() : nullptr;

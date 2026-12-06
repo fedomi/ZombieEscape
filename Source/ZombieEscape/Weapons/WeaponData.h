@@ -128,7 +128,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	bool bRaiseArmWhenFiring = false;
 
-	/** Camera kick per shot (1 = pistol). */
+	/** Camera kick per shot (1 = pistol). Only used if the character's bCameraRecoilOnFire is on. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation", meta = (ClampMin = "0"))
 	float RecoilStrength = 1.f;
 
