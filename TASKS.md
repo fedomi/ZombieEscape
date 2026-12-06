@@ -30,3 +30,4 @@ Cómo escribir una tarea:
 - Cámara un 5 % más alta (brazo de 1850 a 1942,5): ahora se ve bien la puerta superior de las habitaciones.
 - Piernas al correr hacia delante con la animación estándar (`ThirdPersonRun`): las carreras del Animation Starter Pack solo se mezclan hacia los lados y hacia atrás, sincronizadas con el ciclo del cuerpo (apoyo del pie izquierdo alineado).
 - Estilo toon: post-proceso `M_PP_Toon` (3 niveles de luz planos y colores pastel, ajustable en `MI_PP_Toon`) y `L_Dungeon` sin sombras, sin Lumen, sin AO ni viñeteado (`setup_toon_style.py`).
+- Estilo toon con colores más vivos: sin aclarado pastel y con más saturación (`PastelAmount` 0, `Desaturation` -0,4, `Brightness` 0,9).

@@ -1,8 +1,8 @@
 """
 Last Descent - toon (cel) shading look for /Game/Levels/L_Dungeon.
 
-Builds a post-process material that flattens the lighting into a few bands and turns the surface colours
-pastel, then sets the dungeon map up for it: no shadows, no Lumen GI/reflections, no AO or vignette, softer
+Builds a post-process material that flattens the lighting into a few bands and can make the surface colours
+pastel or more vivid, then sets the dungeon map up for it: no shadows, no Lumen GI/reflections, no AO or vignette, softer
 bloom, exposure still locked (see fix_dungeon_lighting.py).
 
 How the material works (HDR scene colour, before tonemapping):
@@ -32,9 +32,9 @@ PARAMS = {
     "Bands": 3.0,            # Flat lighting levels.
     "LightReference": 1.6,   # Scene light that counts as "fully lit" (sun 4 lux at EV100 0, plus sky).
     "ShadowFloor": 0.45,     # Brightness of the darkest band (soft, pastel shadows).
-    "PastelAmount": 0.12,    # How much every colour is lifted towards white.
-    "Desaturation": 0.1,     # How much saturation is removed.
-    "Brightness": 0.8,       # Final multiplier.
+    "PastelAmount": 0.0,     # How much every colour is lifted towards white (pastel).
+    "Desaturation": -0.4,    # Saturation removed; negative values make colours more vivid.
+    "Brightness": 0.9,       # Final multiplier.
 }
 
 # Map post-process (inside the existing unbound volume).
