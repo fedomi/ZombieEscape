@@ -13,6 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Levels/DungeonRoom.h"
 #include "Levels/LevelExitPortal.h"
+#include "Levels/RoomThemeData.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Components/BrushComponent.h"
@@ -20,6 +21,7 @@
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Weapons/ZombieEscapeProjectile.h"
 #include "ZombieEscape.h"
 
@@ -31,6 +33,15 @@ ADungeonGenerator::ADungeonGenerator()
 
 	DefaultRoomClass = ADungeonRoom::StaticClass();
 	ExitPortalClass = ALevelExitPortal::StaticClass();
+
+	// Themes created by Tools/Python/setup_kenney_assets.py: forest, graveyard, then the dungeon.
+	static ConstructorHelpers::FObjectFinder<URoomThemeData> ForestTheme(TEXT("/Game/Levels/Themes/DA_Theme_Forest.DA_Theme_Forest"));
+	static ConstructorHelpers::FObjectFinder<URoomThemeData> GraveyardTheme(TEXT("/Game/Levels/Themes/DA_Theme_Graveyard.DA_Theme_Graveyard"));
+	static ConstructorHelpers::FObjectFinder<URoomThemeData> DungeonTheme(TEXT("/Game/Levels/Themes/DA_Theme_Dungeon.DA_Theme_Dungeon"));
+	if (ForestTheme.Succeeded() && GraveyardTheme.Succeeded() && DungeonTheme.Succeeded())
+	{
+		LevelThemes = { ForestTheme.Object, GraveyardTheme.Object, DungeonTheme.Object };
+	}
 	BossClasses = {
 		AZombieBossButcher::StaticClass(),
 		AZombieBossHordeMother::StaticClass(),
@@ -172,7 +183,8 @@ void ADungeonGenerator::SpawnRooms()
 		{
 			continue;
 		}
-		Room->InitializeRoom(this, RoomData, CurrentLevel, RoomSize);
+		URoomThemeData* Theme = LevelThemes.Num() > 0 ? LevelThemes[FMath::Clamp(CurrentLevel - 1, 0, LevelThemes.Num() - 1)].Get() : nullptr;
+		Room->InitializeRoom(this, RoomData, CurrentLevel, RoomSize, Theme);
 		UGameplayStatics::FinishSpawningActor(Room, Transform);
 #if WITH_EDITOR
 		Room->SetActorLabel(FString::Printf(TEXT("Room_%s_%d_%d"), *UEnum::GetDisplayValueAsText(RoomData.Type).ToString(),

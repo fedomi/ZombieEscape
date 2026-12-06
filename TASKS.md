@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] Importar y utilizar assets localizados en /Content/Kenney/ para poblar las habitaciones. Son environment props mayormente, de paredes, puertas, árboles, etc. Utiliza los assets de /kenney_mini-forest_1.0/ para el primer nivel, y los de /kenney_graveyard_kit_5.0/ para el segundo. Utiliza los assets de /kenney_modular-dungeon-kit_1.0/ para las paredes de cada habitación en todos los niveles.
 - [ ] La cámara no seguirá al personaje, sino que apuntará al centro de la habitación en curso. Cuando se cambie de habitación, la camará hará un movimiento rápido hacia su nueva posición.
 
 
@@ -27,3 +26,4 @@ Cómo escribir una tarea:
 - Objetos pasivos ajustados a la lista de diseño (botas, chaleco, cargador, gatillo, mira, balas huecas, vacuna, imán, adrenalina, placa de la suerte). Nuevas estadísticas de munición máxima, inmunidad al veneno, imán, vida al matar a un jefe y probabilidad de armas raras; las armas tienen rareza (Lanzallamas y Rifle tóxico son raras). Tests `ZombieEscape.Items.*`.
 - Piernas del jugador animadas según la dirección de movimiento: `UPlayerAnimInstance` (C++, sin Animation Blueprint) mezcla las cuatro carreras del Animation Starter Pack (adelante, atrás, izquierda, derecha) solo en las piernas, y el resto del cuerpo sigue con la animación de antes. Test `ZombieEscape.Player.LegAnimations`.
 - Brazo de la pistola levantado al disparar: mientras se dispara un arma con `bRaiseArmWhenFiring` (solo la pistola), el brazo derecho toma la pose de `Idle_Pistol` apuntando al frente, con una transición de 0,1 s. Test `ZombieEscape.Player.ArmRaise`.
+- Habitaciones decoradas con los kits de Kenney (`setup_kenney_assets.py`): paredes y arcos de puerta del dungeon kit en todos los niveles, props del bosque en el nivel 1, del cementerio en el 2 y del propio dungeon kit del 3 al 5, con más props cuanto más avanzado el nivel (8 en el nivel 1, +2 por nivel). Los props respetan puertas y centro; los de boss, tienda y tesoro van solo junto a las paredes. Test `ZombieEscape.Dungeon.PropLayout`.

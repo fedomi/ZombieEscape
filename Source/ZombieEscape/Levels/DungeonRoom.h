@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Levels/DungeonLayout.h"
+#include "Levels/RoomPropLayout.h"
 #include "DungeonRoom.generated.h"
 
 class ADungeonGenerator;
@@ -12,6 +13,7 @@ class AZombieEscapeEnemyBase;
 class UBoxComponent;
 class UHealthComponent;
 class UMaterialInterface;
+class URoomThemeData;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -30,7 +32,9 @@ enum class EDungeonRoomState : uint8
  * Square room of the dungeon, all the same size, with a door gap in the middle of each side.
  * Geometry is built from scaled cubes when the room is initialised: sides without a neighbour get
  * a wall in the gap, connected sides get a door that closes while fighting.
- * Blueprint subclasses can add props/cover; enemies spawn at random points inside the room.
+ * With a theme (URoomThemeData), the cubes only collide: the theme's wall and door meshes are fitted
+ * over them and props are scattered inside (more on deeper levels), away from doorways and the centre.
+ * Enemies spawn at random points inside the room, outside the solid props.
  */
 UCLASS(Blueprintable)
 class ZOMBIEESCAPE_API ADungeonRoom : public AActor
@@ -41,7 +45,8 @@ public:
 	ADungeonRoom();
 
 	/** Called by the generator after a deferred spawn, before BeginPlay. */
-	void InitializeRoom(ADungeonGenerator* InGenerator, const FDungeonRoomData& InData, int32 InLevelIndex, float InRoomSize);
+	void InitializeRoom(ADungeonGenerator* InGenerator, const FDungeonRoomData& InData, int32 InLevelIndex, float InRoomSize,
+		URoomThemeData* InTheme = nullptr);
 
 	UFUNCTION(BlueprintPure, Category = "Room")
 	const FDungeonRoomData& GetRoomData() const { return RoomData; }
@@ -113,6 +118,27 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	FLinearColor DoorColor = FLinearColor(0.45f, 0.08f, 0.05f);
 
+	// --- Props ---
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props")
+	FRoomPropLayoutParams PropLayout;
+
+	/** Props in a combat room of level 1... */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props", meta = (ClampMin = "0"))
+	int32 BasePropCount = 8;
+
+	/** ...plus this many per level below it. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props", meta = (ClampMin = "0"))
+	float PropsPerLevel = 2.f;
+
+	/** Boss, shop and treasure rooms keep props along the walls only, and this fraction of them. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props", meta = (ClampMin = "0", ClampMax = "1"))
+	float OpenRoomPropFactor = 0.5f;
+
+	/** Enemies don't spawn closer than this to a solid prop's footprint. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props", meta = (ClampMin = "0"))
+	float SpawnPropClearance = 60.f;
+
 	// --- Rewards ---
 
 	/** Chance of a reward appearing in the centre when a combat room is cleared. */
@@ -128,6 +154,9 @@ protected:
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Room")
 	int32 LevelIndex = 1;
 
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Room")
+	TObjectPtr<URoomThemeData> Theme;
+
 	float RoomSize = 1600.f;
 
 	TWeakObjectPtr<ADungeonGenerator> Generator;
@@ -136,6 +165,23 @@ private:
 	void BuildGeometry();
 	UStaticMeshComponent* AddBox(const FName& Name, const FVector& Center, const FVector& Size, const FLinearColor& Color,
 		bool bAffectsNavigation = true, bool bCollision = true);
+	UStaticMeshComponent* AddMeshPiece(const FName& Name, UStaticMesh* Mesh, const FVector& Location, const FRotator& Rotation,
+		const FVector& Scale, bool bCollision);
+
+	/** Whether the theme provides the walls (the cubes then only collide). */
+	bool HasThemedArchitecture() const;
+
+	/** Theme walls and door arches over one side of the room. */
+	void BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor);
+	void SpawnProps();
+	bool IsBlockedByProp(const FVector& WorldLocation) const;
+
+	/** Doorway mesh shown while the doors are closed, per side (null where there is none). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> DoorClosedVisuals;
+
+	/** Solid props: room-local X, Y and footprint radius. */
+	TArray<FVector> PropBlockers;
 
 	UPROPERTY(VisibleAnywhere, Category = "Room")
 	TObjectPtr<USceneComponent> Root;

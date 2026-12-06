@@ -17,6 +17,7 @@
 #include "Core/ZombieEscapeGameMode.h"
 #include "Kismet/GameplayStatics.h"
 #include "Levels/DungeonGenerator.h"
+#include "Levels/RoomThemeData.h"
 #include "Player/ZombieEscapeCharacter.h"
 #include "UObject/ConstructorHelpers.h"
 #include "ZombieEscape.h"
@@ -42,6 +43,7 @@ ADungeonRoom::ADungeonRoom()
 	CubeMesh = Cube.Object;
 
 	Doors.SetNum(DungeonDirection::Count);
+	DoorClosedVisuals.SetNum(DungeonDirection::Count);
 }
 
 FLinearColor ADungeonRoom::GetRoomTypeColor(EDungeonRoomType Type)
@@ -58,12 +60,14 @@ FLinearColor ADungeonRoom::GetRoomTypeColor(EDungeonRoomType Type)
 	return FLinearColor::Gray;
 }
 
-void ADungeonRoom::InitializeRoom(ADungeonGenerator* InGenerator, const FDungeonRoomData& InData, int32 InLevelIndex, float InRoomSize)
+void ADungeonRoom::InitializeRoom(ADungeonGenerator* InGenerator, const FDungeonRoomData& InData, int32 InLevelIndex, float InRoomSize,
+	URoomThemeData* InTheme)
 {
 	Generator = InGenerator;
 	RoomData = InData;
 	LevelIndex = InLevelIndex;
 	RoomSize = InRoomSize;
+	Theme = InTheme;
 	BuildGeometry();
 }
 
@@ -104,6 +108,7 @@ void ADungeonRoom::BuildGeometry()
 
 	const float SegmentLength = (RoomSize - DoorWidth) * 0.5f;
 	const float WallZ = WallHeight * 0.5f;
+	const bool bThemed = HasThemedArchitecture();
 
 	for (int32 DirIndex = 0; DirIndex < DungeonDirection::Count; ++DirIndex)
 	{
@@ -120,14 +125,20 @@ void ADungeonRoom::BuildGeometry()
 
 		// Two wall segments leaving a gap in the middle of the side.
 		const float SegmentOffset = DoorWidth * 0.5f + SegmentLength * 0.5f;
-		AddBox(*FString::Printf(TEXT("Wall_%d_A"), DirIndex), WallCenter + Tangent * SegmentOffset, SizeFor(SegmentLength), WallColor);
-		AddBox(*FString::Printf(TEXT("Wall_%d_B"), DirIndex), WallCenter - Tangent * SegmentOffset, SizeFor(SegmentLength), WallColor);
+		AddBox(*FString::Printf(TEXT("Wall_%d_A"), DirIndex), WallCenter + Tangent * SegmentOffset, SizeFor(SegmentLength), WallColor)
+			->SetVisibility(!bThemed);
+		AddBox(*FString::Printf(TEXT("Wall_%d_B"), DirIndex), WallCenter - Tangent * SegmentOffset, SizeFor(SegmentLength), WallColor)
+			->SetVisibility(!bThemed);
 
 		const FName GapName = *FString::Printf(TEXT("Gap_%d"), DirIndex);
 		if (!RoomData.HasDoor(Direction))
 		{
 			// No neighbour: seal the gap.
-			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor);
+			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor)->SetVisibility(!bThemed);
+			if (bThemed)
+			{
+				BuildThemedSide(Direction, false, false);
+			}
 			continue;
 		}
 
@@ -138,19 +149,178 @@ void ADungeonRoom::BuildGeometry()
 		if (bSecretPassage)
 		{
 			// Fake wall: looks like the rest (slightly lighter, the only hint) but can be walked through.
-			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor * 1.35f, false, false);
+			// Themed: a regular wall piece without collision.
+			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor * 1.35f, false, false)->SetVisibility(!bThemed);
+			if (bThemed)
+			{
+				BuildThemedSide(Direction, false, false);
+			}
 			continue;
 		}
 
 		// Real door: hidden while open, shown and blocking while the room is being fought.
 		UStaticMeshComponent* Door = AddBox(GapName, WallCenter, SizeFor(DoorWidth) * FVector(1.f, 1.f, 0.9f), DoorColor);
 		Doors[DirIndex] = Door;
+		if (bThemed)
+		{
+			BuildThemedSide(Direction, true, true);
+		}
 	}
 
 	InteriorTrigger->SetBoxExtent(FVector(Half - TriggerInset, Half - TriggerInset, 150.f));
 	InteriorTrigger->SetRelativeLocation(FVector(0.f, 0.f, 150.f));
 
+	SpawnProps();
 	SetDoorsClosed(false);
+}
+
+bool ADungeonRoom::HasThemedArchitecture() const
+{
+	return Theme != nullptr && Theme->WallMeshes.ContainsByPredicate([](const UStaticMesh* Mesh) { return Mesh != nullptr; });
+}
+
+UStaticMeshComponent* ADungeonRoom::AddMeshPiece(const FName& Name, UStaticMesh* Mesh, const FVector& Location,
+	const FRotator& Rotation, const FVector& Scale, bool bCollision)
+{
+	UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this, Name);
+	Piece->SetMobility(EComponentMobility::Movable);
+	Piece->SetStaticMesh(Mesh);
+	Piece->SetupAttachment(Root);
+	Piece->SetRelativeLocationAndRotation(Location, Rotation);
+	Piece->SetRelativeScale3D(Scale);
+	Piece->SetCollisionProfileName(bCollision ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
+	Piece->SetCanEverAffectNavigation(bCollision);
+	Piece->RegisterComponent();
+	AddInstanceComponent(Piece);
+	return Piece;
+}
+
+void ADungeonRoom::BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor)
+{
+	const int32 DirIndex = int32(Direction);
+	const float Half = RoomSize * 0.5f;
+	const FVector Normal = DungeonDirection::ToVector(Direction);
+	const FVector Tangent(-Normal.Y, Normal.X, 0.f);
+	// Wall meshes face -Y with their back on Y = 0: local +Y points out of the room.
+	const FRotator Rotation = FRotationMatrix::MakeFromXY(FVector(Normal.Y, -Normal.X, 0.f), Normal).Rotator();
+
+	TArray<UStaticMesh*, TInlineAllocator<4>> WallMeshes;
+	for (UStaticMesh* Mesh : Theme->WallMeshes)
+	{
+		if (Mesh != nullptr)
+		{
+			WallMeshes.Add(Mesh);
+		}
+	}
+	const FVector WallMeshSize = WallMeshes[0]->GetBoundingBox().GetSize();
+	const float HeightScale = WallHeight / FMath::Max(WallMeshSize.Z, 1.f);
+
+	// Same pieces on every visit: the random choice is seeded by the room and the side.
+	FRandomStream Stream(HashCombine(GetTypeHash(RoomData.Cell), GetTypeHash(DirIndex)));
+	int32 PieceIndex = 0;
+	auto AddWall = [&](float From, float To)
+	{
+		UStaticMesh* Mesh = WallMeshes[Stream.RandRange(0, WallMeshes.Num() - 1)];
+		const FVector Size = Mesh->GetBoundingBox().GetSize();
+		const float LengthScale = (To - From) / FMath::Max(Size.X, 1.f);
+		AddMeshPiece(*FString::Printf(TEXT("ThemeWall_%d_%d"), DirIndex, PieceIndex++), Mesh,
+			Normal * Half + Tangent * ((From + To) * 0.5f), Rotation, FVector(LengthScale, LengthScale, HeightScale), false);
+	};
+
+	// Each half of the side (outside the doorway) in pieces about one doorway long.
+	const float DoorHalf = DoorWidth * 0.5f;
+	const int32 PiecesPerHalf = FMath::Max(1, FMath::CeilToInt((Half - DoorHalf) / DoorWidth - KINDA_SMALL_NUMBER));
+	const float PieceLength = (Half - DoorHalf) / PiecesPerHalf;
+	for (int32 Index = 0; Index < PiecesPerHalf; ++Index)
+	{
+		AddWall(-Half + Index * PieceLength, -Half + (Index + 1) * PieceLength);
+		AddWall(DoorHalf + Index * PieceLength, DoorHalf + (Index + 1) * PieceLength);
+	}
+
+	if (!bDoorway)
+	{
+		AddWall(-DoorHalf, DoorHalf);
+		return;
+	}
+
+	// Doorway centred on the shared edge. Both rooms have a door there: only one draws the arch,
+	// each draws its own bars (shown while it fights), in the same place.
+	const FVector DoorLocation = Normal * Half;
+	const bool bOwnsArch = Normal.X > 0.5f || Normal.Y > 0.5f;
+	if (bOwnsArch && Theme->DoorFrameMesh != nullptr)
+	{
+		AddMeshPiece(*FString::Printf(TEXT("ThemeDoorFrame_%d"), DirIndex), Theme->DoorFrameMesh, DoorLocation, Rotation,
+			FVector(1.f, 1.f, HeightScale), false);
+	}
+	if (bRealDoor && Theme->DoorClosedMesh != nullptr)
+	{
+		DoorClosedVisuals[DirIndex] = AddMeshPiece(*FString::Printf(TEXT("ThemeDoorClosed_%d"), DirIndex), Theme->DoorClosedMesh,
+			DoorLocation, Rotation, FVector(1.f, 1.f, HeightScale), false);
+	}
+}
+
+void ADungeonRoom::SpawnProps()
+{
+	PropBlockers.Reset();
+	if (Theme == nullptr || Theme->Props.Num() == 0)
+	{
+		return;
+	}
+
+	TArray<FRoomPropCandidate> Candidates;
+	for (const FRoomPropEntry& Entry : Theme->Props)
+	{
+		FRoomPropCandidate& Candidate = Candidates.AddDefaulted_GetRef();
+		Candidate.Weight = Entry.Mesh != nullptr ? Entry.Weight : 0.f;
+		Candidate.BaseRadius = Entry.Mesh != nullptr ? FVector2D(Entry.Mesh->GetBounds().BoxExtent).Size() : 0.f;
+		Candidate.ScaleRange = Entry.ScaleRange;
+	}
+
+	// Deeper levels get busier rooms; open rooms (boss, shop, treasure) keep their floor free.
+	const bool bOpenRoom = RoomData.Type == EDungeonRoomType::Boss || RoomData.Type == EDungeonRoomType::Shop
+		|| RoomData.Type == EDungeonRoomType::Treasure;
+	float Count = BasePropCount + PropsPerLevel * FMath::Max(0, LevelIndex - 1);
+	if (bOpenRoom)
+	{
+		Count *= OpenRoomPropFactor;
+	}
+
+	FRoomPropLayoutParams Params = PropLayout;
+	Params.RoomSize = RoomSize;
+	Params.DoorWidth = DoorWidth;
+
+	const ADungeonGenerator* Gen = Generator.Get();
+	const int32 LevelSeed = Gen ? Gen->GetLevelSeed(LevelIndex) : LevelIndex;
+	// Salted so props don't follow the same random sequence as the room's enemies.
+	constexpr uint32 PropSeedSalt = 0x50524F50; // "PROP"
+	FRandomStream Stream(HashCombine(HashCombine(GetTypeHash(LevelSeed), GetTypeHash(RoomData.Cell)), PropSeedSalt));
+	const TArray<FRoomPropPlacement> Placements = FRoomPropLayout::Generate(Stream, Params, Candidates,
+		FMath::RoundToInt(Count), RoomData.DoorMask, bOpenRoom);
+
+	for (int32 Index = 0; Index < Placements.Num(); ++Index)
+	{
+		const FRoomPropPlacement& Placement = Placements[Index];
+		const FRoomPropEntry& Entry = Theme->Props[Placement.CandidateIndex];
+		AddMeshPiece(*FString::Printf(TEXT("Prop_%d"), Index), Entry.Mesh, FVector(Placement.Location, 0.f),
+			FRotator(0.f, Placement.Yaw, 0.f), FVector(Placement.Scale), Entry.bBlocksMovement);
+		if (Entry.bBlocksMovement)
+		{
+			PropBlockers.Add(FVector(Placement.Location, Placement.Radius));
+		}
+	}
+}
+
+bool ADungeonRoom::IsBlockedByProp(const FVector& WorldLocation) const
+{
+	const FVector Local = WorldLocation - GetActorLocation();
+	for (const FVector& Blocker : PropBlockers)
+	{
+		if (FVector2D::Distance(FVector2D(Local), FVector2D(Blocker)) < Blocker.Z + SpawnPropClearance)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void ADungeonRoom::BeginPlay()
@@ -172,12 +342,16 @@ void ADungeonRoom::BeginPlay()
 
 void ADungeonRoom::SetDoorsClosed(bool bClosed)
 {
-	for (UStaticMeshComponent* Door : Doors)
+	for (int32 Index = 0; Index < Doors.Num(); ++Index)
 	{
-		if (Door != nullptr)
+		if (UStaticMeshComponent* Door = Doors[Index])
 		{
-			Door->SetVisibility(bClosed);
+			Door->SetVisibility(bClosed && DoorClosedVisuals[Index] == nullptr);
 			Door->SetCollisionEnabled(bClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		}
+		if (UStaticMeshComponent* Visual = DoorClosedVisuals[Index])
+		{
+			Visual->SetVisibility(bClosed);
 		}
 	}
 }
@@ -411,6 +585,10 @@ FVector ADungeonRoom::GetRandomSpawnPoint(const APawn* Player, float MinDistance
 	for (int32 Try = 0; Try < 12; ++Try)
 	{
 		const FVector Candidate = Center + FVector(FMath::FRandRange(-Extent, Extent), FMath::FRandRange(-Extent, Extent), 0.f);
+		if (IsBlockedByProp(Candidate))
+		{
+			continue;
+		}
 		const float DistSq = Player ? FVector::DistSquared2D(Candidate, Player->GetActorLocation()) : MAX_flt;
 		if (DistSq >= FMath::Square(MinDistanceFromPlayer))
 		{

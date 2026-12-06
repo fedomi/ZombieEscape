@@ -9,6 +9,7 @@
 
 class ADungeonRoom;
 class ALevelExitPortal;
+class URoomThemeData;
 class ANavMeshBoundsVolume;
 class AZombieEscapeEnemyBase;
 
@@ -150,6 +151,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
 	TSubclassOf<ALevelExitPortal> ExitPortalClass;
+
+	/** Room look per level (index 0 = level 1). Levels past the end use the last theme; none = plain cubes. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	TArray<TObjectPtr<URoomThemeData>> LevelThemes;
 
 	// --- Difficulty ---
 
