@@ -156,6 +156,23 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
 	TArray<TObjectPtr<URoomThemeData>> LevelThemes;
 
+	// --- Transition between levels ---
+
+	/** Name of each level shown on the black screen between levels (index 0 = level 1). Empty = only "Nivel N". */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Transition")
+	TArray<FText> LevelTitles;
+
+	/** Seconds to fade to black after taking the exit portal. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Transition", meta = (ClampMin = "0"))
+	float TransitionFadeOutTime = 0.6f;
+
+	/** Seconds the next level's title stays on the black screen. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Transition", meta = (ClampMin = "0"))
+	float TransitionTitleTime = 2.f;
+
+	/** Seconds to fade back in on the new level. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Transition", meta = (ClampMin = "0"))
+	float TransitionFadeInTime = 0.6f;
 	// --- Difficulty ---
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Difficulty")
@@ -199,6 +216,11 @@ private:
 	void MovePlayerToStart();
 	void UpdateNavigationBounds();
 	void FinishAdvance();
+	/** Screen is black: swap to the next level. */
+	void OnTransitionBlack();
+	/** Fade-in started: give control back to the player. */
+	void OnTransitionFadingIn();
+	FText GetLevelTitle(int32 LevelIndex) const;
 	float GetHealthMultiplier() const { return 1.f + HealthPerLevel * (CurrentLevel - 1); }
 	float GetDamageMultiplier() const { return 1.f + DamagePerLevel * (CurrentLevel - 1); }
 
@@ -219,4 +241,5 @@ private:
 	int32 CurrentLevel = 1;
 	int32 RunSeed = 0;
 	bool bAdvancePending = false;
+	FTimerHandle TransitionTimer;
 };

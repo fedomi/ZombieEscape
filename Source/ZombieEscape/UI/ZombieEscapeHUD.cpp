@@ -87,3 +87,18 @@ UUserWidget* AZombieEscapeHUD::ShowEndScreen(const FRunSummary& Summary)
 	EndScreen->AddToViewport(20);
 	return EndScreen;
 }
+
+void AZombieEscapeHUD::PlayLevelTransition(const FText& Header, const FText& Title, float FadeOutTime, float HoldTime, float FadeInTime)
+{
+	if (LevelTransition != nullptr)
+	{
+		LevelTransition->RemoveFromParent();
+	}
+	LevelTransition = CreateWidget<UZELevelTransitionWidget>(GetOwningPlayerController(), UZELevelTransitionWidget::StaticClass());
+	if (LevelTransition != nullptr)
+	{
+		LevelTransition->Setup(Header, Title, FadeOutTime, HoldTime, FadeInTime);
+		// Above the game HUD (0), below the pause menu (10) and the end screen (20).
+		LevelTransition->AddToViewport(5);
+	}
+}

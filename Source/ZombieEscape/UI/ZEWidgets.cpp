@@ -549,3 +549,98 @@ void UZEMenuWidget::HandleAction(EZEMenuAction Action)
 		break;
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Level transition
+// ---------------------------------------------------------------------------
+
+namespace
+{
+	/** Time for the title text to appear once the screen is black. */
+	constexpr float TitleAppearTime = 0.3f;
+}
+
+void UZELevelTransitionWidget::Setup(const FText& InHeader, const FText& InTitle, float InFadeOutTime, float InHoldTime, float InFadeInTime)
+{
+	Header = InHeader;
+	Title = InTitle;
+	FadeOutTime = FMath::Max(0.f, InFadeOutTime);
+	HoldTime = FMath::Max(0.f, InHoldTime);
+	FadeInTime = FMath::Max(0.f, InFadeInTime);
+	Elapsed = 0.f;
+}
+
+TSharedRef<SWidget> UZELevelTransitionWidget::RebuildWidget()
+{
+	if (WidgetTree == nullptr)
+	{
+		WidgetTree = NewObject<UWidgetTree>(this, TEXT("WidgetTree"), RF_Transient);
+	}
+	if (WidgetTree->RootWidget == nullptr)
+	{
+		BuildTree();
+	}
+	return Super::RebuildWidget();
+}
+
+void UZELevelTransitionWidget::BuildTree()
+{
+	using namespace ZEUI;
+	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
+	WidgetTree->RootWidget = Canvas;
+
+	Black = MakePanel(WidgetTree, nullptr, FLinearColor::Black, FMargin(0.f));
+	AddToCanvas(Canvas, Black, FAnchors(0.f, 0.f, 1.f, 1.f), FVector2D::ZeroVector, FVector2D::ZeroVector)->SetOffsets(FMargin(0.f));
+
+	TitleColumn = WidgetTree->ConstructWidget<UVerticalBox>();
+	TitleColumn->AddChildToVerticalBox(MakeText(WidgetTree, Header, 24, FLinearColor(0.75f, 0.75f, 0.75f), ETextJustify::Center))
+		->SetHorizontalAlignment(HAlign_Center);
+	UVerticalBoxSlot* TitleSlot = TitleColumn->AddChildToVerticalBox(MakeText(WidgetTree, Title, 60, FLinearColor::White, ETextJustify::Center));
+	TitleSlot->SetHorizontalAlignment(HAlign_Center);
+	TitleSlot->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+	AddToCanvas(Canvas, TitleColumn, FAnchors(0.5f, 0.5f), FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+
+	ApplyOpacity();
+}
+
+void UZELevelTransitionWidget::ApplyOpacity()
+{
+	if (Black == nullptr || TitleColumn == nullptr)
+	{
+		return;
+	}
+	const float HoldEnd = FadeOutTime + HoldTime;
+	float BlackAlpha = 1.f;
+	float TextAlpha = 0.f;
+	if (Elapsed < FadeOutTime)
+	{
+		BlackAlpha = Elapsed / FadeOutTime;
+	}
+	else if (Elapsed < HoldEnd)
+	{
+		TextAlpha = FMath::Clamp((Elapsed - FadeOutTime) / TitleAppearTime, 0.f, 1.f);
+	}
+	else
+	{
+		BlackAlpha = FadeInTime > 0.f ? 1.f - FMath::Clamp((Elapsed - HoldEnd) / FadeInTime, 0.f, 1.f) : 0.f;
+		TextAlpha = BlackAlpha;
+	}
+	Black->SetRenderOpacity(BlackAlpha);
+	TitleColumn->SetRenderOpacity(TextAlpha);
+}
+
+void UZELevelTransitionWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	// Stay in step with the generator's timers, which stop while the game is paused.
+	if (const UWorld* World = GetWorld(); World != nullptr && World->IsPaused())
+	{
+		return;
+	}
+	Elapsed += InDeltaTime;
+	ApplyOpacity();
+	if (Elapsed >= FadeOutTime + HoldTime + FadeInTime)
+	{
+		RemoveFromParent();
+	}
+}

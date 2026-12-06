@@ -8,6 +8,7 @@
 #include "ZombieEscapeHUD.generated.h"
 
 class UZEGameHUDWidget;
+class UZELevelTransitionWidget;
 class UZEMenuWidget;
 class UUserWidget;
 
@@ -24,6 +25,12 @@ public:
 	/** Shows the death/victory screen with the run statistics. */
 	UUserWidget* ShowEndScreen(const FRunSummary& Summary);
 
+	/**
+	 * Covers the screen (HUD included) with the black fade between levels and shows the next level's title:
+	 * fade out, hold, fade in. The level must be swapped while the screen is black (after FadeOutTime).
+	 */
+	void PlayLevelTransition(const FText& Header, const FText& Title, float FadeOutTime, float HoldTime, float FadeInTime);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -34,4 +41,5 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UZEGameHUDWidget> GameHUD;
 	UPROPERTY(Transient) TObjectPtr<UZEMenuWidget> PauseMenu;
 	UPROPERTY(Transient) TObjectPtr<UZEMenuWidget> EndScreen;
+	UPROPERTY(Transient) TObjectPtr<UZELevelTransitionWidget> LevelTransition;
 };

@@ -127,3 +127,35 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UButton>> Buttons;
 	UPROPERTY(Transient) TArray<TObjectPtr<UZEMenuButtonHandler>> Handlers;
 };
+
+/**
+ * Transition between levels: the screen fades to black, the next level's title appears (a small header such
+ * as "Nivel 2" and the name), then everything fades back in and the widget removes itself.
+ */
+UCLASS()
+class ZOMBIEESCAPE_API UZELevelTransitionWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	/** Fills the transition. Call before adding it to the viewport; the timeline starts when it is shown. */
+	void Setup(const FText& InHeader, const FText& InTitle, float InFadeOutTime, float InHoldTime, float InFadeInTime);
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+private:
+	void BuildTree();
+	void ApplyOpacity();
+
+	FText Header;
+	FText Title;
+	float FadeOutTime = 0.6f;
+	float HoldTime = 2.f;
+	float FadeInTime = 0.6f;
+	float Elapsed = 0.f;
+
+	UPROPERTY(Transient) TObjectPtr<UBorder> Black;
+	UPROPERTY(Transient) TObjectPtr<UVerticalBox> TitleColumn;
+};

@@ -16,6 +16,7 @@
 #include "Levels/RoomThemeData.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "UI/ZombieEscapeHUD.h"
 #include "Components/BrushComponent.h"
 #include "NavigationSystem.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
@@ -41,7 +42,13 @@ ADungeonGenerator::ADungeonGenerator()
 	if (ForestTheme.Succeeded() && GraveyardTheme.Succeeded() && DungeonTheme.Succeeded())
 	{
 		LevelThemes = { ForestTheme.Object, GraveyardTheme.Object, DungeonTheme.Object };
-	}
+	}	LevelTitles = {
+		NSLOCTEXT("Dungeon", "Level1", "El Bosque"),
+		NSLOCTEXT("Dungeon", "Level2", "El Cementerio"),
+		NSLOCTEXT("Dungeon", "Level3", "Las Mazmorras"),
+		NSLOCTEXT("Dungeon", "Level4", "Las Profundidades"),
+		NSLOCTEXT("Dungeon", "Level5", "El Abismo")
+	};
 	BossClasses = {
 		AZombieBossButcher::StaticClass(),
 		AZombieBossHordeMother::StaticClass(),
@@ -401,17 +408,58 @@ void ADungeonGenerator::AdvanceToNextLevel()
 
 void ADungeonGenerator::FinishAdvance()
 {
-	bAdvancePending = false;
-
 	UGameFeedback::PlaySound2D(this, EFeedbackSound::LevelComplete);
 
 	if (CurrentLevel >= MaxLevels)
 	{
+		bAdvancePending = false;
 		if (AZombieEscapeGameMode* GameMode = GetWorld()->GetAuthGameMode<AZombieEscapeGameMode>())
 		{
 			GameMode->OnRunWon();
 		}
 		return;
 	}
+
+	// Fade to black, swap the level behind it, show its title and fade back in. bAdvancePending stays set
+	// (and the player has no control) until the fade-in starts.
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	AZombieEscapeHUD* HUD = PC != nullptr ? Cast<AZombieEscapeHUD>(PC->GetHUD()) : nullptr;
+	if (HUD == nullptr)
+	{
+		bAdvancePending = false;
+		StartLevel(CurrentLevel + 1);
+		return;
+	}
+
+	if (APawn* Pawn = PC->GetPawn())
+	{
+		Pawn->DisableInput(PC);
+	}
+	const int32 NextLevel = CurrentLevel + 1;
+	HUD->PlayLevelTransition(FText::Format(NSLOCTEXT("Dungeon", "LevelHeader", "Nivel {0}"), FText::AsNumber(NextLevel)),
+		GetLevelTitle(NextLevel), TransitionFadeOutTime, TransitionTitleTime, TransitionFadeInTime);
+	GetWorldTimerManager().SetTimer(TransitionTimer, this, &ADungeonGenerator::OnTransitionBlack, FMath::Max(TransitionFadeOutTime, 0.01f));
+}
+
+void ADungeonGenerator::OnTransitionBlack()
+{
 	StartLevel(CurrentLevel + 1);
+	GetWorldTimerManager().SetTimer(TransitionTimer, this, &ADungeonGenerator::OnTransitionFadingIn, FMath::Max(TransitionTitleTime, 0.01f));
+}
+
+void ADungeonGenerator::OnTransitionFadingIn()
+{
+	bAdvancePending = false;
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		if (APawn* Pawn = PC->GetPawn())
+		{
+			Pawn->EnableInput(PC);
+		}
+	}
+}
+
+FText ADungeonGenerator::GetLevelTitle(int32 LevelIndex) const
+{
+	return LevelTitles.IsValidIndex(LevelIndex - 1) ? LevelTitles[LevelIndex - 1] : FText::GetEmpty();
 }
