@@ -78,6 +78,20 @@ class Builder:
         bmesh.ops.triangulate(self.bm, faces=caps, quad_method="BEAUTY", ngon_method="BEAUTY")
         self._place(self._new_verts(before), mat, center, rot)
 
+    def ring(self, r_in, r_out, z0, z1, mat, segments=32):
+        """Flat ring (annulus) around the Z axis from z0 to z1."""
+        before = set(self.bm.verts)
+        loops = []
+        for r, z in ((r_out, z0), (r_out, z1), (r_in, z1), (r_in, z0)):
+            loops.append([self.bm.verts.new((r * math.cos(2 * math.pi * i / segments),
+                                             r * math.sin(2 * math.pi * i / segments), z)) for i in range(segments)])
+        for k in range(4):
+            a, b = loops[k], loops[(k + 1) % 4]
+            for i in range(segments):
+                j = (i + 1) % segments
+                self.bm.faces.new((a[i], a[j], b[j], b[i]))
+        self._place(self._new_verts(before), mat)
+
     def sweep(self, points, width, height, mat, closed=False, z=0.0):
         """Bar of width x height section along a path in the XY plane (at height z)."""
         before = set(self.bm.verts)
@@ -266,6 +280,36 @@ def dynamite(b):
 
 
 # ---------------------------------------------------------------------------
+# Boss room trapdoor (pivot not centred: see each model)
+# ---------------------------------------------------------------------------
+
+TRAPDOOR_RADIUS = 0.97
+
+
+def trapdoor_half(b):
+    """Half of the round trapdoor over the exit: wooden planks running along Y, two iron straps and a ring handle.
+    Covers x >= 0 (the flat edge on the Y axis, 5 mm off it); pivot at the middle of the flat edge, on the bottom.
+    The hinge is at the far edge (x = TRAPDOOR_RADIUS)."""
+    r, gap, thick = TRAPDOOR_RADIUS, 0.005, 0.05
+    outline = [(max(x, gap), y) for x, y in circle(0, 0, r, 24, -math.pi / 2, math.pi / 2, include_end=True)]
+    b.prism(outline, 0.0, thick, 0)
+    # Seams between planks: thin dark strips across the top.
+    for x in (0.25, 0.5, 0.75):
+        half_chord = math.sqrt(r * r - x * x) - 0.01
+        b.box((x, 0.0, thick + 0.001), (0.014, 2 * half_chord, 0.004), 2)
+    # Iron straps from the split to the rim, and a ring handle by the split.
+    for y in (-0.42, 0.42):
+        x_end = math.sqrt(r * r - y * y) - 0.02
+        b.box(((gap + 0.02 + x_end) / 2, y, thick + 0.008), (x_end - gap - 0.02, 0.08, 0.016), 1)
+    b.box((0.14, 0.0, thick + 0.012), (0.05, 0.22, 0.024), 1)
+
+
+def trapdoor_rim(b):
+    """Stone ring around the trapdoor, 7 cm tall, from just outside the doors to 1.15 m; pivot in the centre, on the floor."""
+    b.ring(TRAPDOOR_RADIUS + 0.01, 1.15, 0.0, 0.07, 0, segments=40)
+
+
+# ---------------------------------------------------------------------------
 # Weapons (pivot on the grip, barrel towards -Y)
 # ---------------------------------------------------------------------------
 
@@ -338,6 +382,9 @@ MODELS = {
                                  ("Band", (1, 0.8, 0.1, 1))]),
     "Dynamite": (dynamite, True, [("Stick", (0.85, 0.1, 0.06, 1)), ("Band", (0.12, 0.1, 0.08, 1)),
                                   ("Fuse", (0.85, 0.8, 0.65, 1)), ("Spark", (1, 0.7, 0.1, 1))]),
+    "TrapdoorHalf": (trapdoor_half, False, [("Wood", (0.36, 0.22, 0.12, 1)), ("Iron", (0.2, 0.2, 0.22, 1)),
+                                            ("Seam", (0.12, 0.07, 0.04, 1))]),
+    "TrapdoorRim": (trapdoor_rim, False, [("Stone", (0.4, 0.38, 0.35, 1))]),
     "Shotgun": (shotgun, False, [("Metal", METAL), ("Wood", (0.45, 0.25, 0.12, 1))]),
     "Bat": (bat, False, [("Wood", (0.6, 0.4, 0.2, 1)), ("Nails", (0.6, 0.6, 0.62, 1)), ("Tape", (0.1, 0.1, 0.1, 1))]),
     "Flamethrower": (flamethrower, False, [("Metal", METAL), ("Tank", (0.85, 0.2, 0.05, 1)),

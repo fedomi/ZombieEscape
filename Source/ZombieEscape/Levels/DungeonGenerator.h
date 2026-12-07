@@ -253,6 +253,8 @@ protected:
 private:
 	void ClearLevel();
 	void SpawnRooms();
+	/** Shut trapdoor (exit portal) in the centre of the boss room. */
+	void SpawnExitPortal();
 	void MovePlayerToStart();
 	/** Shows the current room and what stands inside it, and hides every other room (bShowOnlyCurrentRoom). */
 	void UpdateRoomVisibility();

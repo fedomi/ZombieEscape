@@ -126,6 +126,7 @@ void ADungeonGenerator::StartLevel(int32 LevelIndex)
 	// Move the player first: rooms check on BeginPlay whether the player is already inside them.
 	MovePlayerToStart();
 	SpawnRooms();
+	SpawnExitPortal();
 	UpdateRoomVisibility();
 	UpdateNavigationBounds();
 
@@ -508,21 +509,40 @@ void ADungeonGenerator::GetEnemiesForRoom(const FDungeonRoomData& Room, TArray<F
 	}
 }
 
-void ADungeonGenerator::NotifyBossRoomCleared(ADungeonRoom* Room)
+void ADungeonGenerator::SpawnExitPortal()
 {
-	if (Room == nullptr || ExitPortal != nullptr || ExitPortalClass == nullptr)
+	const FDungeonRoomData* BossRoom = Layout.FindRoomOfType(EDungeonRoomType::Boss);
+	if (BossRoom == nullptr || ExitPortalClass == nullptr || ExitPortal != nullptr)
 	{
 		return;
 	}
-
+	// Shut trapdoor in the centre of the boss room from the start; it opens when the boss dies.
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	const FVector Location = Room->GetActorLocation() + FVector(0.f, 0.f, 50.f);
+	const FVector Location = GetCellWorldLocation(BossRoom->Cell) + FVector(0.f, 0.f, 50.f);
 	ExitPortal = GetWorld()->SpawnActor<ALevelExitPortal>(ExitPortalClass, Location, FRotator::ZeroRotator, SpawnParams);
 	if (ExitPortal != nullptr)
 	{
 		ExitPortal->SetGenerator(this);
 	}
+}
+
+void ADungeonGenerator::NotifyBossRoomCleared(ADungeonRoom* Room)
+{
+	if (Room == nullptr)
+	{
+		return;
+	}
+	SpawnExitPortal();
+	if (ExitPortal == nullptr || ExitPortal->IsOpen())
+	{
+		return;
+	}
+	ExitPortal->Open();
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Location = ExitPortal->GetActorLocation();
 	if (BossRewardClass != nullptr)
 	{
 		GetWorld()->SpawnActor<APickupBase>(BossRewardClass, Location + BossRewardOffset, FRotator::ZeroRotator, SpawnParams);

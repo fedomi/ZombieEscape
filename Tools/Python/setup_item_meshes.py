@@ -15,6 +15,9 @@ the meshes by path and tint each slot through the material's "Color" parameter.
     SM_AmmoBox   Olive crate full of rounds (crate, rounds, yellow band). Used by AAmmoPickup.
     SM_Dynamite  27 cm bundle of three red sticks along X with two bands and a fuse at +X; pivot in the centre.
                  Slots: sticks, bands, fuse, fuse tip. Used by ADynamite (placed with Q) and ADynamitePickup.
+    SM_TrapdoorHalf  Half of the round boss room trapdoor (97 cm radius, covers +X); pivot at the middle of its flat
+                     edge, on the bottom. Slots: wood, iron, plank seams. Used twice by ALevelExitPortal.
+    SM_TrapdoorRim   Stone ring around the trapdoor, 2.3 m wide, 7 cm tall; pivot in the centre, on the floor.
     SM_<Weapon>  Shotgun, bat, flamethrower and toxic rifle: pivot on the grip, barrel towards +Y like the Synty
                  revolver of the pistol. Assigned to DA_Weapon_<Weapon> with its scale and slot colours
                  (WEAPON_PRESENTATION).
@@ -42,6 +45,8 @@ MESHES = [
     ("Pedestal/SM_Pedestal.fbx", "/Game/Art/Pedestal", "SM_Pedestal", LIT_MATERIAL),
     ("AmmoBox/SM_AmmoBox.fbx", "/Game/Art/AmmoBox", "SM_AmmoBox", LIT_MATERIAL),
     ("Dynamite/SM_Dynamite.fbx", "/Game/Art/Dynamite", "SM_Dynamite", LIT_MATERIAL),
+    ("TrapdoorHalf/SM_TrapdoorHalf.fbx", "/Game/Art/Trapdoor", "SM_TrapdoorHalf", LIT_MATERIAL),
+    ("TrapdoorRim/SM_TrapdoorRim.fbx", "/Game/Art/Trapdoor", "SM_TrapdoorRim", LIT_MATERIAL),
 ]
 
 ITEM_MESH_PATH = "/Game/Art/Items"
