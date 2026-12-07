@@ -87,6 +87,12 @@ AZombieEscapeEnemyBase::AZombieEscapeEnemyBase()
 	Key.PickupClass = AKeyPickup::StaticClass();
 	Key.Chance = 0.05f;
 	LootTable.Add(Key);
+
+	// Dynamite for the player's Q: about one or two per level, like the keys.
+	FLootEntry Dynamite;
+	Dynamite.PickupClass = ADynamitePickup::StaticClass();
+	Dynamite.Chance = 0.05f;
+	LootTable.Add(Dynamite);
 }
 
 void AZombieEscapeEnemyBase::SetZombieMesh(USkeletalMesh* NewMesh)

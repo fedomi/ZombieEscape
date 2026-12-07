@@ -18,6 +18,7 @@ class APickupBase;
 class UStaticMesh;
 class UStaticMeshComponent;
 class ADungeonGenerator;
+class ADynamite;
 
 /** Static mesh piece (hair, hat, backpack...) attached to a socket of the player model. */
 USTRUCT(BlueprintType)
@@ -105,6 +106,17 @@ public:
 	/** Spends one key. False if the player has none. */
 	bool UseKey();
 
+	/** Dynamite sticks: StartingDynamite at the start of the run, more dropped by enemies. Kept for the whole run. */
+	UFUNCTION(BlueprintCallable, Category = "Items")
+	void AddDynamite(int32 Amount);
+
+	UFUNCTION(BlueprintPure, Category = "Items")
+	int32 GetDynamite() const { return Dynamite; }
+
+	/** Places a lit stick of dynamite at the player's feet, if there is one left. */
+	UFUNCTION(BlueprintCallable, Category = "Items")
+	bool PlaceDynamite();
+
 	FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const { return TopDownCameraComponent; }
 	FORCEINLINE USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 	FORCEINLINE UHealthComponent* GetHealthComponent() const { return HealthComponent; }
@@ -139,6 +151,17 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> PlaceDynamiteAction;
+
+	// --- Dynamite ---
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Items|Dynamite")
+	TSubclassOf<ADynamite> DynamiteClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Items|Dynamite", meta = (ClampMin = "0"))
+	int32 StartingDynamite = 3;
 
 	/** When true, holding an aim direction shoots continuously (twin-stick style). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
@@ -196,6 +219,7 @@ private:
 	void StopFire(const FInputActionValue& Value);
 	void OnSwitchWeapon(const FInputActionValue& Value);
 	void OnInteract(const FInputActionValue& Value);
+	void OnPlaceDynamite(const FInputActionValue& Value);
 
 	void UpdateFacing(float DeltaSeconds);
 	void UpdateFiring();
@@ -233,4 +257,5 @@ private:
 	bool bFireHeld = false;
 	int32 Coins = 0;
 	int32 Keys = 0;
+	int32 Dynamite = 0;
 };

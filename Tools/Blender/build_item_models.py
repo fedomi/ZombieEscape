@@ -253,6 +253,18 @@ def ammo_box(b):
             b.cylinder((x, y, 0.125), 0.022, 0.03, 1, radius2=0.006)
 
 
+def dynamite(b):
+    """Bundle of three red sticks lying along X (two below, one on top), two dark bands and a fuse bent upwards."""
+    for y, z in ((-0.023, 0.0), (0.023, 0.0), (0.0, 0.038)):
+        b.cylinder((0.0, y, z), 0.022, 0.2, 0, axis="X", segments=10)
+    for x in (-0.055, 0.055):
+        b.box((x, 0.0, 0.017), (0.024, 0.098, 0.084), 1)
+    b.cylinder((0.115, 0.0, 0.038), 0.006, 0.03, 2, axis="X", segments=6)
+    # Second piece tilted 50 degrees up, starting where the straight one ends (x 0.13); spark at its tip.
+    b.cylinder((0.146, 0.0, 0.057), 0.006, 0.05, 2, axis="X", segments=6, rot=Matrix.Rotation(math.radians(-50), 4, "Y"))
+    b.cylinder((0.164, 0.0, 0.078), 0.012, 0.016, 3, segments=6)
+
+
 # ---------------------------------------------------------------------------
 # Weapons (pivot on the grip, barrel towards -Y)
 # ---------------------------------------------------------------------------
@@ -324,6 +336,8 @@ MODELS = {
     "LuckyPlate": (lucky_plate, True, [("Plate", (0.75, 0.78, 0.8, 1)), ("Clover", (0.2, 0.85, 0.2, 1))]),
     "AmmoBox": (ammo_box, True, [("Crate", (0.3, 0.38, 0.15, 1)), ("Rounds", (0.9, 0.65, 0.2, 1)),
                                  ("Band", (1, 0.8, 0.1, 1))]),
+    "Dynamite": (dynamite, True, [("Stick", (0.85, 0.1, 0.06, 1)), ("Band", (0.12, 0.1, 0.08, 1)),
+                                  ("Fuse", (0.85, 0.8, 0.65, 1)), ("Spark", (1, 0.7, 0.1, 1))]),
     "Shotgun": (shotgun, False, [("Metal", METAL), ("Wood", (0.45, 0.25, 0.12, 1))]),
     "Bat": (bat, False, [("Wood", (0.6, 0.4, 0.2, 1)), ("Nails", (0.6, 0.6, 0.62, 1)), ("Tape", (0.1, 0.1, 0.1, 1))]),
     "Flamethrower": (flamethrower, False, [("Metal", METAL), ("Tank", (0.85, 0.2, 0.05, 1)),

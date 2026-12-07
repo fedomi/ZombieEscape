@@ -144,6 +144,35 @@ protected:
 	float KeyScale = 1.5f;
 };
 
+/** Stick of dynamite dropped by enemies: adds one to the player's dynamite (placed with Q). Picked up by walking over it. */
+UCLASS(Blueprintable)
+class ZOMBIEESCAPE_API ADynamitePickup : public APickupBase
+{
+	GENERATED_BODY()
+
+public:
+	ADynamitePickup();
+
+protected:
+	virtual void BeginPlay() override;
+	virtual bool ApplyPickup(AZombieEscapeCharacter* Character) override;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "1"))
+	int32 Amount = 1;
+
+	/** Lit "Color" material on every slot of the dynamite model. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	TObjectPtr<UMaterialInterface> DynamiteMaterial;
+
+	/** Colour of each slot of the model: sticks, bands, fuse, fuse tip. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	TArray<FLinearColor> SlotColors;
+
+	/** Uniform size multiplier of the model (1 = 27 cm long). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup", meta = (ClampMin = "0.1"))
+	float DynamiteScale = 1.5f;
+};
+
 /** Restores health. */
 UCLASS(Blueprintable)
 class ZOMBIEESCAPE_API AHealthPickup : public APickupBase

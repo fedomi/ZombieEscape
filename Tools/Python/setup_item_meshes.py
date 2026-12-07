@@ -13,6 +13,8 @@ the meshes by path and tint each slot through the material's "Color" parameter.
     SM_<Item>    One model per passive item (Tools/Blender/build_item_models.py), 30-50 cm, pivot in the centre.
                  Assigned to DA_Item_<Item> with the colour of each slot (ITEM_PRESENTATION).
     SM_AmmoBox   Olive crate full of rounds (crate, rounds, yellow band). Used by AAmmoPickup.
+    SM_Dynamite  27 cm bundle of three red sticks along X with two bands and a fuse at +X; pivot in the centre.
+                 Slots: sticks, bands, fuse, fuse tip. Used by ADynamite (placed with Q) and ADynamitePickup.
     SM_<Weapon>  Shotgun, bat, flamethrower and toxic rifle: pivot on the grip, barrel towards +Y like the Synty
                  revolver of the pistol. Assigned to DA_Weapon_<Weapon> with its scale and slot colours
                  (WEAPON_PRESENTATION).
@@ -39,6 +41,7 @@ MESHES = [
     ("Key/SM_Key.fbx", "/Game/Art/Key", "SM_Key", UNLIT_MATERIAL),
     ("Pedestal/SM_Pedestal.fbx", "/Game/Art/Pedestal", "SM_Pedestal", LIT_MATERIAL),
     ("AmmoBox/SM_AmmoBox.fbx", "/Game/Art/AmmoBox", "SM_AmmoBox", LIT_MATERIAL),
+    ("Dynamite/SM_Dynamite.fbx", "/Game/Art/Dynamite", "SM_Dynamite", LIT_MATERIAL),
 ]
 
 ITEM_MESH_PATH = "/Game/Art/Items"

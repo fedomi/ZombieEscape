@@ -24,6 +24,7 @@
 #include "Player/CameraFeedbackComponent.h"
 #include "Player/PlayerAnimInstance.h"
 #include "Player/PlayerStatsComponent.h"
+#include "Weapons/Dynamite.h"
 #include "Weapons/WeaponBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Weapons/WeaponData.h"
@@ -145,6 +146,11 @@ AZombieEscapeCharacter::AZombieEscapeCharacter()
 	FireAction = FireActionAsset.Object;
 	SwitchWeaponAction = SwitchWeaponActionAsset.Object;
 	InteractAction = InteractActionAsset.Object;
+	// Created by Tools/Python/setup_dynamite_input.py.
+	static ConstructorHelpers::FObjectFinder<UInputAction> PlaceDynamiteActionAsset(TEXT("/Game/Core/Input/IA_PlaceDynamite.IA_PlaceDynamite"));
+	PlaceDynamiteAction = PlaceDynamiteActionAsset.Object;
+
+	DynamiteClass = ADynamite::StaticClass();
 }
 
 void AZombieEscapeCharacter::BeginPlay()
@@ -152,6 +158,7 @@ void AZombieEscapeCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	ApplyPlayerModel();
+	Dynamite = StartingDynamite;
 
 	HealthComponent->OnDeath.AddDynamic(this, &AZombieEscapeCharacter::HandleDeath);
 	HealthComponent->OnHealthChanged.AddDynamic(this, &AZombieEscapeCharacter::HandleHealthChanged);
@@ -269,6 +276,10 @@ void AZombieEscapeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	{
 		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &AZombieEscapeCharacter::OnInteract);
 	}
+	if (PlaceDynamiteAction)
+	{
+		EnhancedInput->BindAction(PlaceDynamiteAction, ETriggerEvent::Started, this, &AZombieEscapeCharacter::OnPlaceDynamite);
+	}
 }
 
 FVector AZombieEscapeCharacter::ScreenInputToWorld(const FVector2D& Input) const
@@ -330,6 +341,38 @@ void AZombieEscapeCharacter::OnInteract(const FInputActionValue& Value)
 void AZombieEscapeCharacter::AddKeys(int32 Amount)
 {
 	Keys = FMath::Max(0, Keys + Amount);
+}
+
+void AZombieEscapeCharacter::OnPlaceDynamite(const FInputActionValue& Value)
+{
+	PlaceDynamite();
+}
+
+void AZombieEscapeCharacter::AddDynamite(int32 Amount)
+{
+	Dynamite = FMath::Max(0, Dynamite + Amount);
+}
+
+bool AZombieEscapeCharacter::PlaceDynamite()
+{
+	if (IsDead() || Dynamite <= 0 || DynamiteClass == nullptr)
+	{
+		return false;
+	}
+
+	// On the floor under the player. Owned by the player (kills count for it) but with no instigator, so the
+	// explosion hurts the player too.
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	const FRotator Yaw(0.f, GetActorRotation().Yaw, 0.f);
+	if (GetWorld()->SpawnActor<ADynamite>(DynamiteClass, Feet, Yaw, SpawnParams) == nullptr)
+	{
+		return false;
+	}
+	--Dynamite;
+	return true;
 }
 
 bool AZombieEscapeCharacter::UseKey()

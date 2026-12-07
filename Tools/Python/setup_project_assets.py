@@ -84,6 +84,7 @@ def setup_input():
         ("IA_Fire", unreal.InputActionValueType.BOOLEAN),
         ("IA_SwitchWeapon", unreal.InputActionValueType.BOOLEAN),
         ("IA_Interact", unreal.InputActionValueType.BOOLEAN),
+        ("IA_PlaceDynamite", unreal.InputActionValueType.BOOLEAN),
         ("IA_Restart", unreal.InputActionValueType.BOOLEAN),
     ]
     actions = {}
@@ -124,8 +125,13 @@ def setup_input():
     add("IA_Fire", "LeftMouseButton")
     add("IA_Fire", "Gamepad_RightTrigger")
 
-    add("IA_SwitchWeapon", "Q")
+    add("IA_SwitchWeapon", "Tab")
+    add("IA_SwitchWeapon", "MouseScrollUp")
+    add("IA_SwitchWeapon", "MouseScrollDown")
     add("IA_SwitchWeapon", "Gamepad_LeftShoulder")
+
+    add("IA_PlaceDynamite", "Q")
+    add("IA_PlaceDynamite", "Gamepad_LeftTrigger")
 
     add("IA_Interact", "E")
     add("IA_Interact", "Gamepad_RightShoulder")

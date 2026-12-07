@@ -246,6 +246,60 @@ bool AKeyPickup::ApplyPickup(AZombieEscapeCharacter* Character)
 }
 
 // ---------------------------------------------------------------------------
+// Dynamite
+// ---------------------------------------------------------------------------
+
+ADynamitePickup::ADynamitePickup()
+{
+	// Same Blender model as the placed dynamite (ADynamite): 27 cm bundle of three sticks along X.
+	// Falls back to a small red cylinder.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DynamiteMesh(TEXT("/Game/Art/Dynamite/SM_Dynamite.SM_Dynamite"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (DynamiteMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(DynamiteMesh.Object);
+		Mesh->SetRelativeScale3D(FVector::OneVector);
+	}
+	else if (CylinderMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CylinderMesh.Object);
+		Mesh->SetRelativeScale3D(FVector(0.1f, 0.1f, 0.25f));
+	}
+	SpinSpeed = 120.f;
+
+	// Created by Tools/Python/setup_toon_style.py: lit flat colour with a "Color" parameter.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LitMaterial(TEXT("/Game/Art/Materials/M_RoomFloor.M_RoomFloor"));
+	DynamiteMaterial = LitMaterial.Object;
+
+	SlotColors = {
+		FLinearColor(0.85f, 0.08f, 0.05f),
+		FLinearColor(0.1f, 0.08f, 0.07f),
+		FLinearColor(0.85f, 0.8f, 0.65f),
+		FLinearColor(1.f, 0.6f, 0.1f)
+	};
+}
+
+void ADynamitePickup::BeginPlay()
+{
+	Super::BeginPlay();
+	Mesh->SetRelativeScale3D(Mesh->GetRelativeScale3D() * DynamiteScale);
+	if (Mesh->GetNumMaterials() > 1 && DynamiteMaterial != nullptr)
+	{
+		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+		{
+			Mesh->SetMaterial(Slot, DynamiteMaterial);
+		}
+	}
+	UCombatLibrary::TintMeshSlots(Mesh, SlotColors, FLinearColor(0.85f, 0.08f, 0.05f));
+}
+
+bool ADynamitePickup::ApplyPickup(AZombieEscapeCharacter* Character)
+{
+	Character->AddDynamite(Amount);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // Health
 // ---------------------------------------------------------------------------
 

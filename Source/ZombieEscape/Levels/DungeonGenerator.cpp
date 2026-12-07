@@ -25,6 +25,7 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Weapons/Dynamite.h"
 #include "Weapons/ZombieEscapeProjectile.h"
 #include "ZombieEscape.h"
 
@@ -152,7 +153,7 @@ void ADungeonGenerator::ClearLevel()
 	}
 	Rooms.Reset();
 
-	// Loot, corpses and stray shots from the previous level.
+	// Loot, corpses, stray shots and lit dynamite from the previous level.
 	UWorld* World = GetWorld();
 	for (TActorIterator<APickupBase> It(World); It; ++It)
 	{
@@ -163,6 +164,10 @@ void ADungeonGenerator::ClearLevel()
 		It->Destroy();
 	}
 	for (TActorIterator<AZombieEscapeProjectile> It(World); It; ++It)
+	{
+		It->Destroy();
+	}
+	for (TActorIterator<ADynamite> It(World); It; ++It)
 	{
 		It->Destroy();
 	}
