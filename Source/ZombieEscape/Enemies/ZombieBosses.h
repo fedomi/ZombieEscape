@@ -186,6 +186,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Poison")
 	TArray<FStatusEffectSpec> PoisonEffects;
 
+	/** Bright, unlit green of the poison spit, like the spitter zombie's. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Poison")
+	FLinearColor SpitColor = FLinearColor(0.3f, 2.f, 0.05f);
+
 	// Ground slam / armour
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Slam")
 	float SlamRadius = 420.f;

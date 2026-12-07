@@ -56,6 +56,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack")
 	TArray<FStatusEffectSpec> SpitEffects;
+
+	/** Bright, unlit green: the poison shot must stand out over every floor. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack")
+	FLinearColor SpitColor = FLinearColor(0.3f, 2.f, 0.05f);
 };
 
 /** Runs at the player and explodes when close or when killed, hurting everything around (zombies too). */

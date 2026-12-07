@@ -109,7 +109,8 @@ void AZombieSpitter::ExecuteAttack(AActor* Target)
 		Params.Speed = SpitSpeed;
 		Params.Range = AttackRange + 400.f;
 		Params.Radius = 16.f;
-		Params.Color = FLinearColor(0.35f, 0.9f, 0.1f);
+		Params.Color = SpitColor;
+		Params.bGlow = true;
 		Params.Effects = SpitEffects;
 		Spit->Launch(Direction, Params);
 	}

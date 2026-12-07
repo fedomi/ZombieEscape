@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/CombatLibrary.h"
 #include "GameFramework/ProjectileMovementComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 AZombieEscapeProjectile::AZombieEscapeProjectile()
@@ -35,6 +36,10 @@ AZombieEscapeProjectile::AZombieEscapeProjectile()
 		VisualMesh->SetStaticMesh(SphereMesh.Object);
 		VisualMesh->SetRelativeScale3D(FVector(0.15f));
 	}
+
+	// Created by Tools/Python/setup_coin_material.py.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMat(TEXT("/Game/Art/Materials/M_CoinGlow.M_CoinGlow"));
+	GlowShotMaterial = GlowMat.Object;
 
 	ProjectileMovement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("ProjectileMovement"));
 	ProjectileMovement->InitialSpeed = 1500.f;
@@ -78,6 +83,10 @@ void AZombieEscapeProjectile::Launch(const FVector& Direction, const FProjectile
 void AZombieEscapeProjectile::ApplyVisuals()
 {
 	VisualMesh->SetRelativeScale3D(FVector(FMath::Max(1.f, Params.Radius) / 60.f));
+	if (Params.bGlow && GlowShotMaterial != nullptr)
+	{
+		VisualMesh->SetMaterial(0, GlowShotMaterial);
+	}
 	UCombatLibrary::TintMesh(VisualMesh, Params.Color);
 }
 

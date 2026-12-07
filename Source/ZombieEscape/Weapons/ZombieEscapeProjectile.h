@@ -7,6 +7,7 @@
 #include "Weapons/StatusEffectComponent.h"
 #include "ZombieEscapeProjectile.generated.h"
 
+class UMaterialInterface;
 class USphereComponent;
 class UStaticMeshComponent;
 class UProjectileMovementComponent;
@@ -31,6 +32,10 @@ struct ZOMBIEESCAPE_API FProjectileParams
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile")
 	FLinearColor Color = FLinearColor(1.f, 0.8f, 0.2f);
+
+	/** Unlit (GlowShotMaterial): Color shows at full brightness, untouched by the lighting and the toon post-process. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile")
+	bool bGlow = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Projectile")
 	TArray<FStatusEffectSpec> Effects;
@@ -65,6 +70,10 @@ protected:
 	float GetTravelFraction() const;
 
 	UStaticMeshComponent* GetVisualMesh() const { return VisualMesh; }
+
+	/** Unlit "Color" material used when the shot has bGlow (M_CoinGlow). */
+	UPROPERTY(EditDefaultsOnly, Category = "Projectile")
+	TObjectPtr<UMaterialInterface> GlowShotMaterial;
 
 private:
 	UFUNCTION()

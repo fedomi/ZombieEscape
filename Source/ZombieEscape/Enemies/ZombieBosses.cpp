@@ -440,7 +440,8 @@ void AZombieBoss::SpawnSpit(const FVector& Direction, float Damage)
 		Params.Speed = 800.f;
 		Params.Range = 1600.f;
 		Params.Radius = 20.f;
-		Params.Color = FLinearColor(0.35f, 0.9f, 0.1f);
+		Params.Color = SpitColor;
+		Params.bGlow = true;
 		Params.Effects = PoisonEffects;
 		Spit->Launch(Direction, Params);
 	}
