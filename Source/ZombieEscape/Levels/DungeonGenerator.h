@@ -156,6 +156,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
 	bool bLockTreasureRooms = true;
 
+	/** First level whose treasure room needs a key; on earlier levels it opens like any other room. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms", meta = (ClampMin = "1", EditCondition = "bLockTreasureRooms"))
+	int32 FirstLockedTreasureLevel = 2;
+
 	/** How close (cm) the player must stand to a locked door to open it with E. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms", meta = (ClampMin = "50"))
 	float LockedDoorReach = 300.f;

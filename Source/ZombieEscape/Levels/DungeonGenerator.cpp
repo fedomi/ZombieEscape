@@ -301,7 +301,7 @@ void ADungeonGenerator::NotifyPlayerEnteredRoom(ADungeonRoom* Room)
 
 bool ADungeonGenerator::IsDoorLocked(const FIntPoint& Cell, EDungeonDirection Direction) const
 {
-	if (!bLockTreasureRooms || bTreasureUnlocked)
+	if (!bLockTreasureRooms || bTreasureUnlocked || CurrentLevel < FirstLockedTreasureLevel)
 	{
 		return false;
 	}

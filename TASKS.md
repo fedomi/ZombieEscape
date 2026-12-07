@@ -9,6 +9,12 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
+- [ ] El jugador puede ahora poner dinamita al pulsar la tecla Q. La dinamita tarda 3 segundos en explotar y causa daño en área a su alrededor. Crea un modelo sencillo en Blender de una dinamita.
+- [ ] El primer jefe "El Carnicero" debe dar feedback al jugador de cuando está aturdido después de chocar con la pared. Haz que se tambalee ligeramente.
+- [ ] El centro de la sala del jefe de cada planta debe ser una trampilla que se abre al derrotar al jefe. Haz un modelo sencillo de una puerta circular que se abre en dos mitades, dejando ver un agujero o círculo negro en el centro de la sala al abrirse.
+- [ ] Hay enemigos que lanzan un proyectil al jugador, y le envenenan. Este proyectil debería ser de color verde brillante para que sea más claro para el jugador.
+- [ ] El arco de la puerta de la habitación del tesoro debe ser amarillo, para señalizarla al jugador. Además, crea un modelo 3D sencillo en Blender de un candado para ponerlo en la puerta, y señalizar que está cerrada.
+
 
 ## Más adelante (no hacer todavía)
 
@@ -49,3 +55,4 @@ Cómo escribir una tarea:
 - Luz por las puertas abiertas: al otro lado de cada puerta abierta se ve una franja de luz cálida en el suelo que se desvanece hacia el negro en 3,5 m, y dentro de la sala un brillo suave junto a la puerta; las dos parpadean despacio. Materiales `M_DoorLight` y `M_DoorLightSpill` (`setup_door_light.py`), ajustes en la sala (`Room|DoorLight`). Las puertas cerradas o con llave no tienen luz.
 - Modelos de Blender para los 10 objetos pasivos (botas, chaleco, cargador ampliado, gatillo, mira, balas huecas, jeringa de la vacuna, imán de herradura, corazón con rayo, placa con trébol), la caja de munición y las armas que eran cubos (escopeta, bate con clavos, lanzallamas, rifle tóxico). Los genera `Tools/Blender/build_item_models.py` y los importa `setup_item_meshes.py`, que también da a los Data Assets el modelo y el color de cada ranura (`MeshSlotColors`). Objetos a escala 1,4 sobre el pedestal (`ItemModelScale`); las armas en el suelo se tumban de lado para que se vea su perfil (`FloorPitch`).
 - Fondo negro semitransparente (60 %) detrás del aviso de interacción y de la descripción de los objetos; se oculta cuando no hay aviso (`PromptBackgroundColor` en el HUD).
+- Sala del tesoro sin llave en el primer piso: sus puertas se abren como las de cualquier sala; desde el piso 2 hace falta llave (`FirstLockedTreasureLevel` en el generador).
