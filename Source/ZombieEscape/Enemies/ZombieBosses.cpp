@@ -85,6 +85,7 @@ void AZombieBoss::BeginPlay()
 	Super::BeginPlay();
 
 	DefaultWalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+	MeshBaseRotation = GetMesh()->GetRelativeRotation();
 	const double Now = GetWorld()->GetTimeSeconds();
 	AbilityReadyTime.Init(Now + SpawnDelay + 1.5, Abilities.Num());
 	NextAbilityAllowed = Now + SpawnDelay + 1.5;
@@ -192,6 +193,32 @@ void AZombieBoss::Tick(float DeltaSeconds)
 		}
 		break;
 	}
+
+	UpdateStunSway();
+}
+
+void AZombieBoss::UpdateStunSway()
+{
+	if (!bWallStun || State != EBossState::Recovering)
+	{
+		if (!GetMesh()->GetRelativeRotation().Equals(MeshBaseRotation))
+		{
+			GetMesh()->SetRelativeRotation(MeshBaseRotation);
+		}
+		return;
+	}
+
+	// Dazed after the crash: the body rocks from side to side around the feet, fading in and out of the stun.
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Elapsed = float(Now - WallStunStartTime);
+	const float Remaining = float(StateEndTime - Now);
+	const float Blend = StunSwayBlendTime > 0.f
+		? FMath::Clamp(FMath::Min(Elapsed, Remaining) / StunSwayBlendTime, 0.f, 1.f)
+		: 1.f;
+	const float Phase = Elapsed * StunSwayFrequency * UE_TWO_PI;
+	// The mesh is turned -90 yaw inside the capsule, so its pitch tilts sideways and its roll back and forth.
+	const FRotator Sway(StunSwayAngle.X * FMath::Sin(Phase) * Blend, 0.f, StunSwayAngle.Y * FMath::Sin(Phase * 2.f) * Blend);
+	GetMesh()->SetRelativeRotation(MeshBaseRotation + Sway);
 }
 
 void AZombieBoss::TryStartAbility()
@@ -314,6 +341,7 @@ void AZombieBoss::TickActing(float DeltaSeconds)
 	if (Elapsed > 0.2 && Speed < ChargeSpeed * 0.25f)
 	{
 		bWallStun = true;
+		WallStunStartTime = GetWorld()->GetTimeSeconds();
 		UGameFeedback::PlaySound(this, EFeedbackSound::Explosion, GetActorLocation(), 0.6f);
 		ShakePlayerCamera(this, GetActorLocation(), 0.5f, 2000.f);
 		FinishAbility(WallStunTime);
@@ -456,6 +484,8 @@ void AZombieBoss::HandleDeath(UHealthComponent* DeadComponent, AActor* Killer)
 {
 	GetMesh()->SetOverlayMaterial(nullptr);
 	State = EBossState::Idle;
+	bWallStun = false;
+	GetMesh()->SetRelativeRotation(MeshBaseRotation);
 	GetCharacterMovement()->MaxWalkSpeed = DefaultWalkSpeed;
 
 	Super::HandleDeath(DeadComponent, Killer);

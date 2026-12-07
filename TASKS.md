@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] El primer jefe "El Carnicero" debe dar feedback al jugador de cuando está aturdido después de chocar con la pared. Haz que se tambalee ligeramente.
 - [ ] El centro de la sala del jefe de cada planta debe ser una trampilla que se abre al derrotar al jefe. Haz un modelo sencillo de una puerta circular que se abre en dos mitades, dejando ver un agujero o círculo negro en el centro de la sala al abrirse.
 - [ ] Hay enemigos que lanzan un proyectil al jugador, y le envenenan. Este proyectil debería ser de color verde brillante para que sea más claro para el jugador.
 - [ ] El arco de la puerta de la habitación del tesoro debe ser amarillo, para señalizarla al jugador. Además, crea un modelo 3D sencillo en Blender de un candado para ponerlo en la puerta, y señalizar que está cerrada.
@@ -56,3 +55,4 @@ Cómo escribir una tarea:
 - Fondo negro semitransparente (60 %) detrás del aviso de interacción y de la descripción de los objetos; se oculta cuando no hay aviso (`PromptBackgroundColor` en el HUD).
 - Sala del tesoro sin llave en el primer piso: sus puertas se abren como las de cualquier sala; desde el piso 2 hace falta llave (`FirstLockedTreasureLevel` en el generador).
 - Dinamita con Q (LT en mando): se pone a los pies del jugador, la mecha chispea 3 s y explota con 80 de daño en 350 cm (50 % en el borde) y empuje; daña también al jugador. Se empieza con 3 y los enemigos sueltan más (5 %); el HUD muestra «Dinamita [Q]: N». Cambiar de arma pasa a Tab, la rueda del ratón y LB (`setup_dynamite_input.py`). Modelo de Blender `SourceArt/Dynamite` (tres cartuchos rojos con cintas y mecha). Ajustes en `ADynamite` y en el personaje (`StartingDynamite`).
+- El Carnicero se tambalea mientras está aturdido tras chocar con una pared: el cuerpo se balancea de lado (9°) y un poco hacia delante y atrás (4°) unas 1,4 veces por segundo, entrando y saliendo suave en 0,25 s (`StunSwayAngle`, `StunSwayFrequency`, `StunSwayBlendTime` en el jefe). Vale para cualquier jefe con embestida (también la Mente Colmena).

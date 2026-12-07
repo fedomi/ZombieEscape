@@ -101,6 +101,9 @@ protected:
 	void TickActing(float DeltaSeconds);
 	void FinishAbility(float RecoverTime);
 
+	/** Sways the mesh while stunned by a wall; puts it back upright otherwise. */
+	void UpdateStunSway();
+
 	// --- Ability implementations ---
 	void DoSummon();
 	void DoPoisonPuddles();
@@ -141,6 +144,18 @@ protected:
 	/** Seconds stunned after crashing into a wall. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Charge")
 	float WallStunTime = 2.2f;
+
+	/** While stunned by a wall the body sways side to side (roll) and a little back and forth (pitch), in degrees. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Charge", meta = (ClampMin = "0"))
+	FVector2D StunSwayAngle = FVector2D(9.f, 4.f);
+
+	/** Sways per second while stunned. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Charge", meta = (ClampMin = "0"))
+	float StunSwayFrequency = 1.4f;
+
+	/** Seconds at the start and end of the stun over which the sway fades in and out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Charge", meta = (ClampMin = "0"))
+	float StunSwayBlendTime = 0.25f;
 
 	// Summon
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss|Summon")
@@ -212,6 +227,8 @@ private:
 	float DefaultWalkSpeed = 0.f;
 	bool bChargeHit = false;
 	bool bWallStun = false;
+	double WallStunStartTime = 0.0;
+	FRotator MeshBaseRotation = FRotator::ZeroRotator;
 };
 
 /** Level 1. Charges in a straight line; crashing into a wall stuns him. */
