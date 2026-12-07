@@ -55,10 +55,22 @@ ADungeonRoom::ADungeonRoom()
 	DoorSpillMaterial = SpillMat.Object;
 	DoorLightPlane = Plane.Object;
 
+	// Lit "Color" material (Tools/Python/setup_toon_style.py) and padlock model (Tools/Python/setup_item_meshes.py).
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Padlock(TEXT("/Game/Art/Padlock/SM_Padlock.SM_Padlock"));
+	TreasureArchMaterial = FloorMat.Object;
+	PadlockMaterial = FloorMat.Object;
+	PadlockMesh = Padlock.Object;
+	PadlockColors = {
+		FLinearColor(0.95f, 0.62f, 0.08f),
+		FLinearColor(0.7f, 0.72f, 0.75f),
+		FLinearColor(0.02f, 0.02f, 0.02f)
+	};
+
 	Doors.SetNum(DungeonDirection::Count);
 	DoorClosedVisuals.SetNum(DungeonDirection::Count);
 	DoorLights.SetNum(DungeonDirection::Count);
 	DoorSpills.SetNum(DungeonDirection::Count);
+	Padlocks.SetNum(DungeonDirection::Count);
 }
 
 FLinearColor ADungeonRoom::GetRoomTypeColor(EDungeonRoomType Type)
@@ -181,9 +193,15 @@ void ADungeonRoom::BuildGeometry()
 		UStaticMeshComponent* Door = AddBox(GapName, WallCenter, SizeFor(DoorWidth) * FVector(1.f, 1.f, 0.9f), DoorColor);
 		Doors[DirIndex] = Door;
 		AddDoorLight(DirIndex);
+		const bool bTreasureDoor = RoomData.Type == EDungeonRoomType::Treasure
+			|| (Neighbour != nullptr && Neighbour->Type == EDungeonRoomType::Treasure);
 		if (bThemed)
 		{
-			BuildThemedSide(Direction, true, true);
+			BuildThemedSide(Direction, true, true, bTreasureDoor);
+		}
+		if (bTreasureDoor)
+		{
+			AddPadlock(DirIndex);
 		}
 	}
 
@@ -244,7 +262,32 @@ UStaticMeshComponent* ADungeonRoom::AddMeshPiece(const FName& Name, UStaticMesh*
 	return Piece;
 }
 
-void ADungeonRoom::BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor)
+void ADungeonRoom::AddPadlock(int32 DirIndex)
+{
+	if (PadlockMesh == nullptr)
+	{
+		return;
+	}
+	const FVector Normal = DungeonDirection::ToVector(EDungeonDirection(DirIndex));
+	const FVector Location = Normal * (RoomSize * 0.5f - PadlockInset) + FVector(0.f, 0.f, PadlockHeight);
+	// Keyhole faces (model +-Y) towards the room, shackle spanning the doorway.
+	const FRotator Rotation = FRotationMatrix::MakeFromYZ(-Normal, FVector::UpVector).Rotator();
+	UStaticMeshComponent* Padlock = AddMeshPiece(*FString::Printf(TEXT("Padlock_%d"), DirIndex), PadlockMesh, Location, Rotation,
+		FVector(PadlockScale), false);
+	Padlock->SetCanEverAffectNavigation(false);
+	if (PadlockMaterial != nullptr)
+	{
+		for (int32 Slot = 0; Slot < Padlock->GetNumMaterials(); ++Slot)
+		{
+			Padlock->SetMaterial(Slot, PadlockMaterial);
+		}
+	}
+	UCombatLibrary::TintMeshSlots(Padlock, PadlockColors, FLinearColor(0.95f, 0.62f, 0.08f));
+	Padlock->SetVisibility(false);
+	Padlocks[DirIndex] = Padlock;
+}
+
+void ADungeonRoom::BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor, bool bTreasureDoor)
 {
 	const int32 DirIndex = int32(Direction);
 	const float Half = RoomSize * 0.5f;
@@ -294,12 +337,22 @@ void ADungeonRoom::BuildThemedSide(EDungeonDirection Direction, bool bDoorway, b
 
 	// Doorway centred on the shared edge. Both rooms have a door there: only one draws the arch,
 	// each draws its own bars (shown while it fights), in the same place.
+	// Treasure doorways are drawn by both rooms (same place, same colour), so the yellow arch shows from
+	// either side even while the other room is hidden.
 	const FVector DoorLocation = Normal * Half;
 	const bool bOwnsArch = Normal.X > 0.5f || Normal.Y > 0.5f;
-	if (bOwnsArch && Theme->DoorFrameMesh != nullptr)
+	if ((bOwnsArch || bTreasureDoor) && Theme->DoorFrameMesh != nullptr)
 	{
-		AddMeshPiece(*FString::Printf(TEXT("ThemeDoorFrame_%d"), DirIndex), Theme->DoorFrameMesh, DoorLocation, Rotation,
-			FVector(1.f, 1.f, HeightScale), false);
+		UStaticMeshComponent* Arch = AddMeshPiece(*FString::Printf(TEXT("ThemeDoorFrame_%d"), DirIndex), Theme->DoorFrameMesh,
+			DoorLocation, Rotation, FVector(1.f, 1.f, HeightScale), false);
+		if (bTreasureDoor && TreasureArchMaterial != nullptr)
+		{
+			for (int32 Slot = 0; Slot < Arch->GetNumMaterials(); ++Slot)
+			{
+				Arch->SetMaterial(Slot, TreasureArchMaterial);
+				UCombatLibrary::TintMesh(Arch, TreasureArchColor, Slot);
+			}
+		}
 	}
 	if (bRealDoor && Theme->DoorClosedMesh != nullptr)
 	{
@@ -409,6 +462,10 @@ void ADungeonRoom::SetDoorsClosed(bool bClosedForFight)
 		if (UStaticMeshComponent* Visual = DoorClosedVisuals[Index])
 		{
 			Visual->SetVisibility(bClosed);
+		}
+		if (UStaticMeshComponent* Padlock = Padlocks[Index])
+		{
+			Padlock->SetVisibility(Gen != nullptr && Gen->IsDoorLocked(RoomData.Cell, EDungeonDirection(Index)));
 		}
 		// Light comes in through open doors. The strip beyond lies over the neighbour room, so it is only drawn
 		// while that room is hidden.

@@ -160,6 +160,39 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight", meta = (ClampMin = "0"))
 	float DoorSpillLength = 260.f;
 
+	// --- Treasure doors ---
+
+	/** Colour of the arch around every doorway of the treasure room, so the player spots it. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure")
+	FLinearColor TreasureArchColor = FLinearColor(1.f, 0.75f, 0.03f);
+
+	/** Flat lit "Color" material put on the treasure arches (the theme's own material has no colour parameter). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure")
+	TObjectPtr<UMaterialInterface> TreasureArchMaterial;
+
+	/** Hangs on the room side of a treasure door while it is locked (Blender model, 50 x 70 cm, pivot in the centre). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure")
+	TObjectPtr<UStaticMesh> PadlockMesh;
+
+	/** Lit "Color" material on every slot of the padlock. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure")
+	TObjectPtr<UMaterialInterface> PadlockMaterial;
+
+	/** Colour of each slot of the padlock: body, shackle, keyhole. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure")
+	TArray<FLinearColor> PadlockColors;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure", meta = (ClampMin = "0.1"))
+	float PadlockScale = 1.f;
+
+	/** Height of the padlock's centre above the floor, in cm. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure", meta = (ClampMin = "0"))
+	float PadlockHeight = 130.f;
+
+	/** How far into the room from the doorway the padlock hangs, in cm (in front of the closed door). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Treasure", meta = (ClampMin = "0"))
+	float PadlockInset = 32.f;
+
 	// --- Props ---
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props")
@@ -216,8 +249,11 @@ private:
 	/** Light strip beyond the doorway and glow inside it, on side DirIndex (shown while the door is open). */
 	void AddDoorLight(int32 DirIndex);
 
-	/** Theme walls and door arches over one side of the room. */
-	void BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor);
+	/** Theme walls and door arches over one side of the room. A treasure doorway gets its arch, in yellow, on both sides. */
+	void BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor, bool bTreasureDoor = false);
+
+	/** Padlock on the room side of the treasure door on side DirIndex (shown while it is locked). */
+	void AddPadlock(int32 DirIndex);
 	void SpawnProps();
 	bool IsBlockedByProp(const FVector& WorldLocation) const;
 
@@ -240,6 +276,10 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> DoorSpills;
+
+	/** Padlock on each treasure door, per side (null where there is none). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Padlocks;
 
 	/** Door blockers on connected sides (null where there is no door). */
 	UPROPERTY(Transient)

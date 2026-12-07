@@ -9,7 +9,6 @@ Cómo escribir una tarea:
 - Si una tarea necesita que la pruebes tú en el editor, márcala con `[manual]` y Claude preparará lo que pueda y te dirá qué comprobar.
 
 ## Pendientes
-- [ ] El arco de la puerta de la habitación del tesoro debe ser amarillo, para señalizarla al jugador. Además, crea un modelo 3D sencillo en Blender de un candado para ponerlo en la puerta, y señalizar que está cerrada.
 
 
 ## Más adelante (no hacer todavía)
@@ -56,3 +55,4 @@ Cómo escribir una tarea:
 - El Carnicero se tambalea mientras está aturdido tras chocar con una pared: el cuerpo se balancea de lado (9°) y un poco hacia delante y atrás (4°) unas 1,4 veces por segundo, entrando y saliendo suave en 0,25 s (`StunSwayAngle`, `StunSwayFrequency`, `StunSwayBlendTime` en el jefe). Vale para cualquier jefe con embestida (también la Mente Colmena).
 - Trampilla en el centro de la sala del jefe: está cerrada desde el principio del nivel y, al morir el jefe, sus dos mitades giran 100° hacia abajo sobre bisagras en el borde (1 s, con aceleración) y dejan ver el agujero negro, que lleva al siguiente nivel como antes. Modelos de Blender `SourceArt/TrapdoorHalf` (media puerta de tablones con flejes de hierro y asa) y `SourceArt/TrapdoorRim` (aro de piedra), importados con `setup_item_meshes.py`. Ajustes en `ALevelExitPortal` (`OpenTime`, `OpenAngle`, colores).
 - Escupitajo venenoso verde brillante: los proyectiles del escupidor y de los jefes (Paciente Cero, Mente Colmena) usan el material sin iluminación de las monedas, así que el post-proceso toon ya no los apaga (`SpitColor` en el escupidor y en el jefe, `bGlow` en los parámetros del proyectil).
+- Puertas del tesoro señalizadas: el arco de cada puerta de la sala del tesoro es amarillo (material plano `M_RoomFloor` teñido con `TreasureArchColor`) y lo dibujan las dos salas, así que se ve desde ambos lados. Mientras la puerta está cerrada con llave cuelga un candado grande en su cara de la sala (modelo de Blender `SourceArt/Padlock`: cuerpo de latón, arco de acero y bocallave por las dos caras), que desaparece al abrirla. Ajustes en la sala (`Room|Treasure`).

@@ -18,6 +18,8 @@ the meshes by path and tint each slot through the material's "Color" parameter.
     SM_TrapdoorHalf  Half of the round boss room trapdoor (97 cm radius, covers +X); pivot at the middle of its flat
                      edge, on the bottom. Slots: wood, iron, plank seams. Used twice by ALevelExitPortal.
     SM_TrapdoorRim   Stone ring around the trapdoor, 2.3 m wide, 7 cm tall; pivot in the centre, on the floor.
+    SM_Padlock   50 x 70 cm padlock (brass body, steel shackle, keyhole on both faces); pivot in the centre. Hangs on
+                 locked treasure room doors (ADungeonRoom). Slots: body, shackle, keyhole.
     SM_<Weapon>  Shotgun, bat, flamethrower and toxic rifle: pivot on the grip, barrel towards +Y like the Synty
                  revolver of the pistol. Assigned to DA_Weapon_<Weapon> with its scale and slot colours
                  (WEAPON_PRESENTATION).
@@ -47,6 +49,7 @@ MESHES = [
     ("Dynamite/SM_Dynamite.fbx", "/Game/Art/Dynamite", "SM_Dynamite", LIT_MATERIAL),
     ("TrapdoorHalf/SM_TrapdoorHalf.fbx", "/Game/Art/Trapdoor", "SM_TrapdoorHalf", LIT_MATERIAL),
     ("TrapdoorRim/SM_TrapdoorRim.fbx", "/Game/Art/Trapdoor", "SM_TrapdoorRim", LIT_MATERIAL),
+    ("Padlock/SM_Padlock.fbx", "/Game/Art/Padlock", "SM_Padlock", LIT_MATERIAL),
 ]
 
 ITEM_MESH_PATH = "/Game/Art/Items"

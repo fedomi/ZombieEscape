@@ -304,6 +304,26 @@ def trapdoor_half(b):
     b.box((0.14, 0.0, thick + 0.012), (0.05, 0.22, 0.024), 1)
 
 
+def padlock(b):
+    """Big padlock hung on the treasure room doors: brass body with a keyhole on both faces (towards -Y and +Y)
+    and a steel shackle on top. 50 cm wide, about 70 cm tall; pivot in the centre."""
+    b.box((0.0, 0.0, 0.0), (0.5, 0.18, 0.4), 0, bevel=0.03)
+    # Shackle: two legs going into the body and a half circle of short straight pieces in the XZ plane.
+    radius, top, section = 0.15, 0.32, 0.065
+    for x in (-radius, radius):
+        b.cylinder((x, 0.0, (0.15 + top) / 2), section / 2, top - 0.15, 1, segments=8)
+    steps = 9
+    points = [(radius * math.cos(math.pi * i / steps), top + radius * math.sin(math.pi * i / steps)) for i in range(steps + 1)]
+    for (x0, z0), (x1, z1) in zip(points, points[1:]):
+        length = math.hypot(x1 - x0, z1 - z0) + 0.012
+        b.box(((x0 + x1) / 2, 0.0, (z0 + z1) / 2), (length, section, section), 1,
+              rot=Matrix.Rotation(-math.atan2(z1 - z0, x1 - x0), 4, "Y"))
+    # Keyhole on both faces: round top and a slot below.
+    for y in (-0.091, 0.091):
+        b.cylinder((0.0, y, 0.04), 0.04, 0.012, 2, axis="Y", segments=12)
+        b.box((0.0, y, -0.03), (0.035, 0.012, 0.11), 2)
+
+
 def trapdoor_rim(b):
     """Stone ring around the trapdoor, 7 cm tall, from just outside the doors to 1.15 m; pivot in the centre, on the floor."""
     b.ring(TRAPDOOR_RADIUS + 0.01, 1.15, 0.0, 0.07, 0, segments=40)
@@ -384,6 +404,8 @@ MODELS = {
                                   ("Fuse", (0.85, 0.8, 0.65, 1)), ("Spark", (1, 0.7, 0.1, 1))]),
     "TrapdoorHalf": (trapdoor_half, False, [("Wood", (0.36, 0.22, 0.12, 1)), ("Iron", (0.2, 0.2, 0.22, 1)),
                                             ("Seam", (0.12, 0.07, 0.04, 1))]),
+    "Padlock": (padlock, True, [("Body", (0.95, 0.65, 0.1, 1)), ("Shackle", (0.7, 0.72, 0.75, 1)),
+                                ("Keyhole", (0.03, 0.03, 0.03, 1))]),
     "TrapdoorRim": (trapdoor_rim, False, [("Stone", (0.4, 0.38, 0.35, 1))]),
     "Shotgun": (shotgun, False, [("Metal", METAL), ("Wood", (0.45, 0.25, 0.12, 1))]),
     "Bat": (bat, False, [("Wood", (0.6, 0.4, 0.2, 1)), ("Nails", (0.6, 0.6, 0.62, 1)), ("Tape", (0.1, 0.1, 0.1, 1))]),
