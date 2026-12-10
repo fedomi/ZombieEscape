@@ -65,6 +65,12 @@ AWeaponBase* UWeaponInventoryComponent::AddWeapon(UWeaponData* WeaponData, int32
 		}
 	}
 	Weapon->AttachToComponent(AttachParent, FAttachmentTransformRules::SnapToTargetNotIncludingScale, Socket);
+	if (Socket != NAME_None)
+	{
+		// Rotation and location only: the root's scale is the weapon's MeshScale.
+		Weapon->SetActorRelativeLocation(HandAttachOffset.GetLocation());
+		Weapon->SetActorRelativeRotation(HandAttachOffset.GetRotation());
+	}
 
 	Slots[TargetSlot] = Weapon;
 	EquipSlot(TargetSlot);

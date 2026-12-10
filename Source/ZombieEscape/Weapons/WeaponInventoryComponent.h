@@ -67,6 +67,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Inventory")
 	FName FallbackHandSocketName = TEXT("hand_r");
 
+	/**
+	 * Weapon placement relative to the hand socket. The weapon meshes were fitted to the Explorer pack's own rig;
+	 * on the UE4 mannequin rig the player now uses, hand_r has other axes, so this turns them back (computed from
+	 * both rigs' reference poses: same grip, barrel along the fingers).
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Inventory")
+	FTransform HandAttachOffset = FTransform(FRotator(13.94f, -178.28f, -179.97f), FVector(-7.689f, -0.114f, 0.907f));
+
 private:
 	void EquipSlot(int32 SlotIndex);
 

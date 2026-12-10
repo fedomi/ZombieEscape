@@ -3,6 +3,7 @@ Last Descent - gameplay asset setup (phases 2-4).
 
 Creates:
   * Weapon Data Assets in /Game/Weapons/Data (pistol, shotgun, bat, flamethrower, toxic rifle).
+    Firearms have a magazine (magazine_size, reload with R); max_ammo is the reserve outside it.
   * The dungeon map /Game/Levels/L_Dungeon (DungeonGenerator, PlayerStart, lights).
 
 Requires the C++ module to be compiled first (UWeaponData, ADungeonGenerator...).
@@ -57,6 +58,7 @@ WEAPONS = [
         "damage": 12.0, "fire_rate": 4.0, "range": 1200.0,
         "projectile_speed": 1800.0, "projectile_radius": 10.0,
         "infinite_ammo": True, "max_ammo": 1,
+        "magazine_size": 8, "reload_time": 1.0,
         "can_drop": False,
         # One-handed: the player raises the arm while firing it.
         "raise_arm_when_firing": True,
@@ -72,6 +74,10 @@ WEAPONS = [
         "damage": 9.0, "fire_rate": 1.1, "range": 750.0,
         "pellets_per_shot": 7, "spread_angle": 30.0,
         "max_ammo": 30,
+        "magazine_size": 6, "reload_time": 1.6,
+        # Bump: pushed harder the closer the zombie (2.5x at the muzzle, 0.3x at max range).
+        "knockback_scales_with_distance": True,
+        "point_blank_knockback_multiplier": 2.5, "max_range_knockback_multiplier": 0.3,
         "color": unreal.LinearColor(0.9, 0.5, 0.2, 1.0),
         "mesh_scale": unreal.Vector(0.8, 0.8, 0.8),  # Blender model (setup_item_meshes.py)
         "effects": [lambda: effect(unreal.KnockbackStatusEffect, 0.0, 450.0)],
@@ -94,6 +100,7 @@ WEAPONS = [
         "damage": 4.0, "fire_rate": 12.0, "range": 550.0,
         "projectile_speed": 900.0, "projectile_radius": 22.0, "spread_angle": 14.0,
         "max_ammo": 150,
+        "magazine_size": 50, "reload_time": 2.0,
         "color": unreal.LinearColor(1.0, 0.35, 0.05, 1.0),
         "mesh_scale": unreal.Vector(1.0, 1.0, 1.0),  # Blender model (setup_item_meshes.py)
         "effects": [lambda: effect(unreal.BurnStatusEffect, 3.0, 6.0, 0.5)],
@@ -104,6 +111,7 @@ WEAPONS = [
         "fire_mode": unreal.WeaponFireMode.TRACE,
         "damage": 14.0, "fire_rate": 3.0, "range": 1500.0, "spread_angle": 3.0,
         "max_ammo": 45,
+        "magazine_size": 15, "reload_time": 1.5,
         "color": unreal.LinearColor(0.4, 1.0, 0.2, 1.0),
         "mesh_scale": unreal.Vector(0.8, 0.8, 0.8),  # Blender model (setup_item_meshes.py)
         "effects": [lambda: effect(unreal.PoisonStatusEffect, 4.0, 4.0)],

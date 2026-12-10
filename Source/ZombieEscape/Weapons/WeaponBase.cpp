@@ -8,11 +8,14 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/GameFeedback.h"
+#include "Core/ZEGameUserSettings.h"
 #include "Player/PlayerStatsComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Weapons/MeleeSwingTrail.h"
 #include "Weapons/WeaponData.h"
 #include "Weapons/ZombieEscapeProjectile.h"
 
@@ -21,6 +24,19 @@ namespace
 	/** Height above the wielder's origin where shots start, so they fly over low props. */
 	constexpr float MuzzleHeight = 20.f;
 	constexpr float MuzzleForwardOffset = 60.f;
+
+	TArray<FStatusEffectSpec> ScaleKnockback(const TArray<FStatusEffectSpec>& Effects, float Scale)
+	{
+		TArray<FStatusEffectSpec> Scaled = Effects;
+		for (FStatusEffectSpec& Spec : Scaled)
+		{
+			if (Spec.EffectClass != nullptr && Spec.EffectClass->IsChildOf(UKnockbackStatusEffect::StaticClass()))
+			{
+				Spec.Magnitude *= Scale;
+			}
+		}
+		return Scaled;
+	}
 }
 
 AWeaponBase::AWeaponBase()
@@ -47,8 +63,18 @@ void AWeaponBase::InitializeWeapon(UWeaponData* InData, int32 InAmmo)
 		return;
 	}
 
-	Ammo = (InAmmo < 0) ? GetMaxAmmo() : FMath::Min(InAmmo, GetMaxAmmo());
+	CancelReload();
 	NextFireTime = 0.0;
+	if (InAmmo < 0)
+	{
+		MagazineAmmo = UsesMagazine() ? GetMagazineSize() : 0;
+		Ammo = GetMaxAmmo();
+	}
+	else
+	{
+		MagazineAmmo = UsesMagazine() ? FMath::Min(InAmmo, GetMagazineSize()) : 0;
+		Ammo = FMath::Min(InAmmo - MagazineAmmo, GetMaxAmmo());
+	}
 
 	if (Data->Mesh != nullptr)
 	{
@@ -68,9 +94,98 @@ bool AWeaponBase::HasInfiniteAmmo() const
 	return Data == nullptr || Data->bInfiniteAmmo;
 }
 
+int32 AWeaponBase::GetAmmoPerShot() const
+{
+	return Data ? FMath::Max(1, Data->AmmoPerShot) : 1;
+}
+
+bool AWeaponBase::UsesMagazine() const
+{
+	return Data != nullptr && Data->UsesMagazine();
+}
+
+int32 AWeaponBase::GetMagazineSize() const
+{
+	return UsesMagazine() ? FMath::Max(1, FMath::RoundToInt(Data->MagazineSize * GetWielderStat(EPlayerStat::MaxAmmo))) : 0;
+}
+
+bool AWeaponBase::HasLoadedShot() const
+{
+	if (UsesMagazine())
+	{
+		return MagazineAmmo >= GetAmmoPerShot();
+	}
+	return HasInfiniteAmmo() || Ammo >= GetAmmoPerShot();
+}
+
 bool AWeaponBase::HasAmmo() const
 {
-	return HasInfiniteAmmo() || Ammo >= FMath::Max(1, Data->AmmoPerShot);
+	if (UsesMagazine())
+	{
+		return MagazineAmmo >= GetAmmoPerShot() || HasInfiniteAmmo() || Ammo > 0;
+	}
+	return HasInfiniteAmmo() || Ammo >= GetAmmoPerShot();
+}
+
+bool AWeaponBase::StartReload()
+{
+	if (!UsesMagazine() || bReloading || MagazineAmmo >= GetMagazineSize() || (!HasInfiniteAmmo() && Ammo <= 0))
+	{
+		return false;
+	}
+	bReloading = true;
+	ReloadStartTime = GetWorld()->GetTimeSeconds();
+	ReloadDuration = Data->ReloadTime;
+	if (ReloadDuration <= 0.f)
+	{
+		FinishReload();
+		return true;
+	}
+	GetWorldTimerManager().SetTimer(ReloadTimer, this, &AWeaponBase::FinishReload, ReloadDuration, false);
+	UGameFeedback::PlaySound(this, EFeedbackSound::UIClick, GetActorLocation(), 0.7f);
+	return true;
+}
+
+void AWeaponBase::FinishReload()
+{
+	if (!bReloading)
+	{
+		return;
+	}
+	bReloading = false;
+	GetWorldTimerManager().ClearTimer(ReloadTimer);
+
+	const int32 Missing = FMath::Max(0, GetMagazineSize() - MagazineAmmo);
+	const int32 Loaded = HasInfiniteAmmo() ? Missing : FMath::Min(Missing, Ammo);
+	MagazineAmmo += Loaded;
+	if (!HasInfiniteAmmo())
+	{
+		Ammo -= Loaded;
+	}
+	UGameFeedback::PlaySound(this, EFeedbackSound::Pickup, GetActorLocation(), 0.6f);
+}
+
+void AWeaponBase::CancelReload()
+{
+	bReloading = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ReloadTimer);
+	}
+}
+
+float AWeaponBase::GetTimeSinceLastFire() const
+{
+	return LastFireTime < 0.0 ? -1.f : float(GetWorld()->GetTimeSeconds() - LastFireTime);
+}
+
+float AWeaponBase::GetReloadProgress() const
+{
+	if (!bReloading || ReloadDuration <= 0.f)
+	{
+		return 0.f;
+	}
+	return FMath::Clamp(float(GetWorld()->GetTimeSeconds() - ReloadStartTime) / ReloadDuration, 0.f, 1.f);
 }
 
 bool AWeaponBase::IsAmmoFull() const
@@ -92,6 +207,11 @@ int32 AWeaponBase::AddAmmo(int32 Amount)
 void AWeaponBase::SetEquipped(bool bEquipped)
 {
 	SetActorHiddenInGame(!bEquipped);
+	if (!bEquipped)
+	{
+		// Switching weapons interrupts the reload: nothing is loaded.
+		CancelReload();
+	}
 }
 
 float AWeaponBase::GetWielderStat(EPlayerStat Stat) const
@@ -137,15 +257,30 @@ bool AWeaponBase::TryFire(const FVector& Direction)
 	}
 
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now < NextFireTime || !HasAmmo())
+	if (Now < NextFireTime || bReloading)
 	{
+		return false;
+	}
+	if (!HasLoadedShot())
+	{
+		// Empty magazine: reload on its own if there is ammo left.
+		StartReload();
 		return false;
 	}
 
 	NextFireTime = Now + Data->GetFireInterval() / GetWielderStat(EPlayerStat::FireRate);
-	if (!Data->bInfiniteAmmo && FMath::FRand() >= GetWielderStat(EPlayerStat::AmmoSaveChance))
+	LastFireTime = Now;
+	const bool bSaveAmmo = FMath::FRand() < GetWielderStat(EPlayerStat::AmmoSaveChance);
+	if (UsesMagazine())
 	{
-		Ammo = FMath::Max(0, Ammo - FMath::Max(1, Data->AmmoPerShot));
+		if (!bSaveAmmo)
+		{
+			MagazineAmmo = FMath::Max(0, MagazineAmmo - GetAmmoPerShot());
+		}
+	}
+	else if (!Data->bInfiniteAmmo && !bSaveAmmo)
+	{
+		Ammo = FMath::Max(0, Ammo - GetAmmoPerShot());
 	}
 
 	const FVector Origin = Wielder->GetActorLocation() + FVector(0.f, 0.f, MuzzleHeight);
@@ -164,7 +299,7 @@ bool AWeaponBase::TryFire(const FVector& Direction)
 
 	if (Data->FireSound != nullptr)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, Data->FireSound, Origin);
+		UGameplayStatics::PlaySoundAtLocation(this, Data->FireSound, Origin, UZEGameUserSettings::GetEffectsVolumeScale());
 	}
 	else
 	{
@@ -251,7 +386,9 @@ void AWeaponBase::FireTraces(const FVector& Origin, const FVector& Direction)
 		if (GetWorld()->LineTraceSingleByObjectType(Hit, Start, End, ObjectParams, QueryParams))
 		{
 			End = Hit.ImpactPoint;
-			if (UCombatLibrary::ApplyHit(Hit.GetActor(), Damage, Effects, PelletDirection, this, InstigatorController))
+			const float KnockbackScale = Data->GetKnockbackMultiplier(FVector::Dist2D(Origin, Hit.ImpactPoint), Range);
+			if (UCombatLibrary::ApplyHit(Hit.GetActor(), Damage, KnockbackScale == 1.f ? Effects : ScaleKnockback(Effects, KnockbackScale),
+				PelletDirection, this, InstigatorController))
 			{
 				UGameFeedback::SpawnEffect(this, EFeedbackEffect::Hit, Hit.ImpactPoint, (-PelletDirection).Rotation());
 			}
@@ -301,11 +438,11 @@ void AWeaponBase::FireMelee(const FVector& Origin, const FVector& Direction)
 		}
 	}
 
-	// Swing feedback: the two edges of the arc.
-	const FColor SwingColor = Data->Color.ToFColor(true);
-	const float HalfArc = Data->MeleeArcAngle * 0.5f;
-	DrawDebugLine(GetWorld(), Origin, Origin + Direction.RotateAngleAxis(-HalfArc, FVector::UpVector) * Reach, SwingColor, false, DebugFeedbackTime * 2.f, 0, 4.f);
-	DrawDebugLine(GetWorld(), Origin, Origin + Direction.RotateAngleAxis(HalfArc, FVector::UpVector) * Reach, SwingColor, false, DebugFeedbackTime * 2.f, 0, 4.f);
-	DrawDebugLine(GetWorld(), Origin + Direction.RotateAngleAxis(-HalfArc, FVector::UpVector) * Reach,
-		Origin + Direction.RotateAngleAxis(HalfArc, FVector::UpVector) * Reach, SwingColor, false, DebugFeedbackTime * 2.f, 0, 4.f);
+	// Swing feedback: a trail of air puffs along the maximum reach of the arc.
+	FActorSpawnParameters TrailParams;
+	TrailParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AMeleeSwingTrail* Trail = GetWorld()->SpawnActor<AMeleeSwingTrail>(Origin, FRotator::ZeroRotator, TrailParams))
+	{
+		Trail->Start(Direction, Reach, Data->MeleeArcAngle);
+	}
 }
