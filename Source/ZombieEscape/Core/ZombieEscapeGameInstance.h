@@ -56,8 +56,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Audio")
 	void PlayMusic(USoundBase* Music);
 
+	/** Main menu picture of this game session: picked at random the first time (one per launch), then kept. -1 if Count is 0. */
+	int32 GetMenuBackgroundIndex(int32 Count);
+
+	/** Re-applies the music volume (feedback data times the player's option) to the playing track. */
+	void RefreshMusicVolume();
+
 	UPROPERTY(EditDefaultsOnly, Category = "Feedback")
 	TObjectPtr<UGameFeedbackData> FeedbackData;
+
+	/** Player look picked on the character selection screen (index into the character's PlayerModels; -1 = default). */
+	UPROPERTY(BlueprintReadWrite, Category = "Run")
+	int32 SelectedPlayerModel = INDEX_NONE;
 
 	/** Run summary of the last finished run, kept only so menus can show it. */
 	UPROPERTY(BlueprintReadOnly, Category = "Run")
@@ -70,7 +80,22 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Maps")
 	FName MainMenuMapName = TEXT("/Game/Levels/L_MainMenu");
 
+protected:
+	/** Applies the saved audio options once the audio device exists. */
+	virtual void OnStart() override;
+
 private:
+	float GetMusicVolume() const;
+
+	/** Music or master volume at 0: the track is stopped rather than played silently. */
+	bool IsMusicMuted() const;
+
+	int32 MenuBackgroundIndex = INDEX_NONE;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> MusicComponent;
+
+	/** Track the current map asked for (kept while the music is muted, to start it again). */
+	UPROPERTY(Transient)
+	TObjectPtr<USoundBase> CurrentMusic;
 };

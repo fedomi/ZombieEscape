@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Core/GameFeedback.h"
+#include "Core/ZEGameUserSettings.h"
 
 #include "Core/ZombieEscapeGameInstance.h"
 #include "Engine/World.h"
@@ -54,7 +55,8 @@ void UGameFeedback::PlaySound(const UObject* WorldContextObject, EFeedbackSound 
 	float Volume = 1.f;
 	if (USoundBase* Asset = FindSound(WorldContextObject, Sound, Volume))
 	{
-		UGameplayStatics::PlaySoundAtLocation(WorldContextObject, Asset, Location, Volume * VolumeMultiplier, FMath::FRandRange(0.92f, 1.08f));
+		UGameplayStatics::PlaySoundAtLocation(WorldContextObject, Asset, Location,
+			Volume * VolumeMultiplier * UZEGameUserSettings::GetEffectsVolumeScale(), FMath::FRandRange(0.92f, 1.08f));
 	}
 }
 
@@ -63,7 +65,8 @@ void UGameFeedback::PlaySound2D(const UObject* WorldContextObject, EFeedbackSoun
 	float Volume = 1.f;
 	if (USoundBase* Asset = FindSound(WorldContextObject, Sound, Volume))
 	{
-		UGameplayStatics::PlaySound2D(WorldContextObject, Asset, Volume * VolumeMultiplier, FMath::FRandRange(0.95f, 1.05f));
+		UGameplayStatics::PlaySound2D(WorldContextObject, Asset, Volume * VolumeMultiplier * UZEGameUserSettings::GetEffectsVolumeScale(),
+			FMath::FRandRange(0.95f, 1.05f));
 	}
 }
 

@@ -3,6 +3,8 @@
 #include "UI/ZombieEscapeHUD.h"
 
 #include "Blueprint/UserWidget.h"
+#include "EngineUtils.h"
+#include "Levels/DungeonGenerator.h"
 #include "UI/ZEWidgets.h"
 
 namespace
@@ -46,10 +48,24 @@ UUserWidget* AZombieEscapeHUD::ShowPauseMenu(bool bShow)
 
 	if (PauseMenu == nullptr)
 	{
+		// Current level under the title, e.g. "Nivel 2 de 5 - El Cementerio".
+		FText LevelText;
+		for (TActorIterator<ADungeonGenerator> It(GetWorld()); It; ++It)
+		{
+			const FText Title = It->GetLevelTitle(It->GetCurrentLevel());
+			LevelText = FText::Format(NSLOCTEXT("Menu", "PausedLevel", "Nivel {0} de {1}"), FText::AsNumber(It->GetCurrentLevel()),
+				FText::AsNumber(It->GetMaxLevels()));
+			if (!Title.IsEmpty())
+			{
+				LevelText = FText::Format(NSLOCTEXT("Menu", "PausedLevelTitle", "{0}  -  {1}"), LevelText, Title);
+			}
+			break;
+		}
 		PauseMenu = CreateWidget<UZEMenuWidget>(GetOwningPlayerController(), UZEMenuWidget::StaticClass());
-		PauseMenu->Setup(NSLOCTEXT("Menu", "Paused", "PAUSA"), FText::GetEmpty(), FLinearColor::White, {
+		PauseMenu->Setup(NSLOCTEXT("Menu", "Paused", "PAUSA"), LevelText, FLinearColor::White, {
 			{ NSLOCTEXT("Menu", "Resume", "Continuar"), EZEMenuAction::Resume },
 			{ NSLOCTEXT("Menu", "Restart", "Reiniciar partida"), EZEMenuAction::Restart },
+			{ NSLOCTEXT("Menu", "Options", "Opciones"), EZEMenuAction::Options },
 			{ NSLOCTEXT("Menu", "MainMenu", "Menu principal"), EZEMenuAction::MainMenu },
 			{ NSLOCTEXT("Menu", "Quit", "Salir del juego"), EZEMenuAction::Quit }
 		}, 0.6f);
