@@ -79,3 +79,4 @@ Cómo escribir una tarea:
 - Menú de pausa con el nivel actual bajo el título («Nivel 2 de 5 - El Cementerio»).
 - Estela del bate: cada golpe deja una hilera de bolitas de aire en el borde de su alcance, de derecha a izquierda como el golpe, que aparecen y se encogen en 0,28 s (`AMeleeSwingTrail`; sustituye a las líneas de depuración, que no se veían en la versión final).
 - Comandos de prueba `DebugAim X Y` (apunta y dispara hacia esa dirección de pantalla) y `DebugGiveWeapon <Arma>`.
+- Pistola derecha al apuntar: la corrección de `HandAttachOffset` dejaba las armas giradas unos 168° sobre el cañón (boca abajo); ahora el cañón apunta al frente y la culata hacia abajo en todas las direcciones (medido con el nuevo comando `DebugLogWeapon N`).

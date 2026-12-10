@@ -14,7 +14,7 @@ namespace
 	/** Share of the recovery spent on the strike itself (snap from wind-up to lunge). */
 	constexpr float StrikeShare = 0.2f;
 
-	float WrapPhase(float Phase)
+	float WrapZombiePhase(float Phase)
 	{
 		return FMath::Fmod(FMath::Fmod(Phase, 1.f) + 1.f, 1.f);
 	}
@@ -172,7 +172,7 @@ void FZombieAnimInstanceProxy::Update(float DeltaSeconds)
 		Rate = FMath::Lerp(1.f / FMath::Max(Below->GetPlayLength(), KINDA_SMALL_NUMBER),
 			1.f / FMath::Max(Above->GetPlayLength(), KINDA_SMALL_NUMBER), Alpha);
 	}
-	BasePhase = WrapPhase(BasePhase + Rate * DeltaSeconds);
+	BasePhase = WrapZombiePhase(BasePhase + Rate * DeltaSeconds);
 }
 
 void FZombieAnimInstanceProxy::SampleBase(FPoseContext& Output)

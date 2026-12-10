@@ -73,6 +73,10 @@ public:
 	UFUNCTION(Exec)
 	void DebugGiveWeapon(const FString& Name);
 
+	/** Debug: after Delay seconds, logs the active weapon's axes against the character's facing (LogZombieEscape). */
+	UFUNCTION(Exec)
+	void DebugLogWeapon(float Delay);
+
 	/**
 	 * Development tool (not in Shipping): renders the HUD icons from the 3D POLYGON Icons pack, one per second,
 	 * into SourceArt/UI/Icons/<Name>.rgba (float RGBA, alpha 1 = opaque). Tools/Textures/finish_ui_icons.py makes

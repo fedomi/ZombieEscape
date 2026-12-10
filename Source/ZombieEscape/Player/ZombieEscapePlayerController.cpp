@@ -3,6 +3,7 @@
 #include "Player/ZombieEscapePlayerController.h"
 
 #include "UnrealClient.h"
+#include "Weapons/WeaponBase.h"
 #include "Weapons/WeaponInventoryComponent.h"
 #include "Weapons/WeaponData.h"
 #include "Player/ZombieEscapeCharacter.h"
@@ -351,6 +352,27 @@ void AZombieEscapePlayerController::DebugGiveWeapon(const FString& Name)
 	{
 		PlayerCharacter->GetWeaponInventory()->AddWeapon(Data);
 	}
+}
+
+void AZombieEscapePlayerController::DebugLogWeapon(float Delay)
+{
+	FTimerHandle Handle;
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		const AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn());
+		const AWeaponBase* Weapon = PlayerCharacter ? PlayerCharacter->GetWeaponInventory()->GetActiveWeapon() : nullptr;
+		if (Weapon == nullptr)
+		{
+			return;
+		}
+		const FTransform T = Weapon->GetActorTransform();
+		const FVector Facing = PlayerCharacter->GetActorForwardVector();
+		auto Angle = [&Facing](const FVector& Axis) { return FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Axis.GetSafeNormal(), Facing))); };
+		UE_LOG(LogZombieEscape, Warning, TEXT("[WPN] facing %s | X %s (%.1f deg) | Y %s (%.1f deg) | Z %s (%.1f deg)"), *Facing.ToString(),
+			*T.GetUnitAxis(EAxis::X).ToString(), Angle(T.GetUnitAxis(EAxis::X)),
+			*T.GetUnitAxis(EAxis::Y).ToString(), Angle(T.GetUnitAxis(EAxis::Y)),
+			*T.GetUnitAxis(EAxis::Z).ToString(), Angle(T.GetUnitAxis(EAxis::Z)));
+	}), FMath::Max(0.01f, Delay), false);
 }
 
 void AZombieEscapePlayerController::DungeonSeed(int32 Seed)
