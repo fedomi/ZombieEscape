@@ -13,6 +13,7 @@ class AZombieEscapeEnemyBase;
 class UBoxComponent;
 class UHealthComponent;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class URoomThemeData;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -46,7 +47,7 @@ public:
 
 	/** Called by the generator after a deferred spawn, before BeginPlay. */
 	void InitializeRoom(ADungeonGenerator* InGenerator, const FDungeonRoomData& InData, int32 InLevelIndex, float InRoomSize,
-		URoomThemeData* InTheme = nullptr);
+		URoomThemeData* InTheme = nullptr, const FLinearColor* InLevelColor = nullptr);
 
 	UFUNCTION(BlueprintPure, Category = "Room")
 	const FDungeonRoomData& GetRoomData() const { return RoomData; }
@@ -112,9 +113,46 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	TObjectPtr<UStaticMesh> CubeMesh;
 
-	/** Floor material, tinted through its "Color" vector parameter (M_RoomFloor by default). */
+	/**
+	 * Floor material, tinted through its "Color" vector parameter: M_RoomFloorTiles by default (low-poly flagstones
+	 * in world space, Tools/Python/setup_level_style.py), M_RoomFloor (flat colour) if that one is missing.
+	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
 	TObjectPtr<UMaterialInterface> FloorMaterial;
+
+	/** Centimetres covered by one repeat of the flagstone texture ("TileWorldSize"; 3 x 3 stones per repeat). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry", meta = (ClampMin = "50"))
+	float FloorTileWorldSize = 900.f;
+
+	/** Flagstone floor "Brightness" (the texture is light grey, ~0.8, so this keeps the floor colours as tuned). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry", meta = (ClampMin = "0"))
+	float FloorTextureBrightness = 1.15f;
+
+	/** Combat-room floor = level colour, desaturated by this much (0-1) and times LevelFloorBrightness, so enemies stand out. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0", ClampMax = "1"))
+	float LevelFloorDesaturation = 0.2f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0"))
+	float LevelFloorBrightness = 0.75f;
+
+	/**
+	 * Put on the theme's walls and door arches and tinted with the level colour through its "Color" parameter
+	 * (M_ThemeWallTint: the Kenney dungeon palette, desaturated and coloured). None = walls keep their own material.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor")
+	TObjectPtr<UMaterialInterface> WallTintMaterial;
+
+	/** WallTintMaterial "TintAmount": 0 = original palette, 1 = palette greys fully in the level colour. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0", ClampMax = "1"))
+	float LevelWallTintAmount = 1.f;
+
+	/** WallTintMaterial "Brightness": the palette greys are dark, so the level colour is boosted on the walls. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0"))
+	float LevelWallBrightness = 2.2f;
+
+	/** Plain cube walls (rooms without a theme) are the level colour times this. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0"))
+	float LevelCubeWallBrightness = 0.5f;
 
 	/** Special rooms (start, boss, shop...) tint the floor with their type colour times this. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry", meta = (ClampMin = "0"))
@@ -234,6 +272,17 @@ protected:
 
 	float RoomSize = 1600.f;
 
+	/** Signature colour of the level (see ADungeonGenerator::LevelColors). */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Room")
+	FLinearColor LevelColor = FLinearColor::White;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Room")
+	bool bHasLevelColor = false;
+
+	/** One tinted instance of WallTintMaterial shared by all the walls of this room. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> LevelWallMaterial;
+
 	TWeakObjectPtr<ADungeonGenerator> Generator;
 
 private:
@@ -242,6 +291,9 @@ private:
 		bool bAffectsNavigation = true, bool bCollision = true);
 	UStaticMeshComponent* AddMeshPiece(const FName& Name, UStaticMesh* Mesh, const FVector& Location, const FRotator& Rotation,
 		const FVector& Scale, bool bCollision);
+
+	/** Gives a theme wall or arch the level's wall material (no-op without level colour). */
+	void ApplyLevelWallTint(UStaticMeshComponent* Piece);
 
 	/** Whether the theme provides the walls (the cubes then only collide). */
 	bool HasThemedArchitecture() const;

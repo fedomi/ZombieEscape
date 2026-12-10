@@ -19,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Levels/DungeonGenerator.h"
 #include "Levels/RoomThemeData.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Player/ZombieEscapeCharacter.h"
 #include "UObject/ConstructorHelpers.h"
 #include "ZombieEscape.h"
@@ -45,7 +46,11 @@ ADungeonRoom::ADungeonRoom()
 
 	// Created by Tools/Python/setup_toon_style.py.
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FloorMat(TEXT("/Game/Art/Materials/M_RoomFloor.M_RoomFloor"));
-	FloorMaterial = FloorMat.Object;
+	// Created by Tools/Python/setup_level_style.py.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FloorTilesMat(TEXT("/Game/Art/Materials/M_RoomFloorTiles.M_RoomFloorTiles"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WallTintMat(TEXT("/Game/Art/Materials/M_ThemeWallTint.M_ThemeWallTint"));
+	FloorMaterial = FloorTilesMat.Succeeded() ? FloorTilesMat.Object : FloorMat.Object;
+	WallTintMaterial = WallTintMat.Object;
 
 	// Created by Tools/Python/setup_door_light.py.
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> LightMat(TEXT("/Game/Art/Materials/M_DoorLight.M_DoorLight"));
@@ -88,13 +93,26 @@ FLinearColor ADungeonRoom::GetRoomTypeColor(EDungeonRoomType Type)
 }
 
 void ADungeonRoom::InitializeRoom(ADungeonGenerator* InGenerator, const FDungeonRoomData& InData, int32 InLevelIndex, float InRoomSize,
-	URoomThemeData* InTheme)
+	URoomThemeData* InTheme, const FLinearColor* InLevelColor)
 {
 	Generator = InGenerator;
 	RoomData = InData;
 	LevelIndex = InLevelIndex;
 	RoomSize = InRoomSize;
 	Theme = InTheme;
+	bHasLevelColor = InLevelColor != nullptr;
+	LevelColor = bHasLevelColor ? *InLevelColor : FLinearColor::White;
+	if (bHasLevelColor && WallTintMaterial != nullptr)
+	{
+		LevelWallMaterial = UMaterialInstanceDynamic::Create(WallTintMaterial, this);
+		LevelWallMaterial->SetVectorParameterValue(TEXT("Color"), LevelColor);
+		LevelWallMaterial->SetScalarParameterValue(TEXT("TintAmount"), LevelWallTintAmount);
+		LevelWallMaterial->SetScalarParameterValue(TEXT("Brightness"), LevelWallBrightness);
+	}
+	if (bHasLevelColor)
+	{
+		WallColor = LevelColor * LevelCubeWallBrightness;
+	}
 	BuildGeometry();
 }
 
@@ -127,14 +145,28 @@ void ADungeonRoom::BuildGeometry()
 
 	// Floor: top face at Z = 0.
 	// Combat rooms take the theme's floor colour; special rooms show their type colour.
-	const FLinearColor FloorColor = (RoomData.Type == EDungeonRoomType::Combat && Theme != nullptr)
-		? Theme->FloorColor
-		: GetRoomTypeColor(RoomData.Type).Desaturate(SpecialFloorDesaturation) * SpecialFloorBrightness;
+	// With a level colour, combat rooms take it instead (muted, so enemies and props stand out).
+	FLinearColor FloorColor = GetRoomTypeColor(RoomData.Type).Desaturate(SpecialFloorDesaturation) * SpecialFloorBrightness;
+	if (RoomData.Type == EDungeonRoomType::Combat)
+	{
+		if (bHasLevelColor)
+		{
+			FloorColor = LevelColor.Desaturate(LevelFloorDesaturation) * LevelFloorBrightness;
+		}
+		else if (Theme != nullptr)
+		{
+			FloorColor = Theme->FloorColor;
+		}
+	}
 	UStaticMeshComponent* Floor = AddBox(TEXT("Floor"), FVector(0.f, 0.f, -10.f), FVector(RoomSize, RoomSize, 20.f), FloorColor);
 	if (FloorMaterial != nullptr)
 	{
 		Floor->SetMaterial(0, FloorMaterial);
-		UCombatLibrary::TintMesh(Floor, FloorColor);
+		if (UMaterialInstanceDynamic* FloorInstance = UCombatLibrary::TintMesh(Floor, FloorColor))
+		{
+			FloorInstance->SetScalarParameterValue(TEXT("TileWorldSize"), FloorTileWorldSize);
+			FloorInstance->SetScalarParameterValue(TEXT("Brightness"), FloorTextureBrightness);
+		}
 	}
 
 	const float SegmentLength = (RoomSize - DoorWidth) * 0.5f;
@@ -241,6 +273,18 @@ void ADungeonRoom::AddDoorLight(int32 DirIndex)
 	DoorSpills[DirIndex] = AddPlane(TEXT("DoorSpill"), DoorSpillMaterial, DoorSpillColor, DoorSpillLength, 1.f, false);
 }
 
+void ADungeonRoom::ApplyLevelWallTint(UStaticMeshComponent* Piece)
+{
+	if (Piece == nullptr || LevelWallMaterial == nullptr)
+	{
+		return;
+	}
+	for (int32 Slot = 0; Slot < Piece->GetNumMaterials(); ++Slot)
+	{
+		Piece->SetMaterial(Slot, LevelWallMaterial);
+	}
+}
+
 bool ADungeonRoom::HasThemedArchitecture() const
 {
 	return Theme != nullptr && Theme->WallMeshes.ContainsByPredicate([](const UStaticMesh* Mesh) { return Mesh != nullptr; });
@@ -315,8 +359,8 @@ void ADungeonRoom::BuildThemedSide(EDungeonDirection Direction, bool bDoorway, b
 		UStaticMesh* Mesh = WallMeshes[Stream.RandRange(0, WallMeshes.Num() - 1)];
 		const FVector Size = Mesh->GetBoundingBox().GetSize();
 		const float LengthScale = (To - From) / FMath::Max(Size.X, 1.f);
-		AddMeshPiece(*FString::Printf(TEXT("ThemeWall_%d_%d"), DirIndex, PieceIndex++), Mesh,
-			Normal * Half + Tangent * ((From + To) * 0.5f), Rotation, FVector(LengthScale, LengthScale, HeightScale), false);
+		ApplyLevelWallTint(AddMeshPiece(*FString::Printf(TEXT("ThemeWall_%d_%d"), DirIndex, PieceIndex++), Mesh,
+			Normal * Half + Tangent * ((From + To) * 0.5f), Rotation, FVector(LengthScale, LengthScale, HeightScale), false));
 	};
 
 	// Each half of the side (outside the doorway) in pieces about one doorway long.
@@ -352,6 +396,10 @@ void ADungeonRoom::BuildThemedSide(EDungeonDirection Direction, bool bDoorway, b
 				Arch->SetMaterial(Slot, TreasureArchMaterial);
 				UCombatLibrary::TintMesh(Arch, TreasureArchColor, Slot);
 			}
+		}
+		else
+		{
+			ApplyLevelWallTint(Arch);
 		}
 	}
 	if (bRealDoor && Theme->DoorClosedMesh != nullptr)

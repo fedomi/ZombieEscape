@@ -29,6 +29,16 @@
 #include "Weapons/ZombieEscapeProjectile.h"
 #include "ZombieEscape.h"
 
+bool ADungeonGenerator::GetLevelColor(int32 Level, FLinearColor& OutColor) const
+{
+	if (LevelColors.Num() == 0)
+	{
+		return false;
+	}
+	OutColor = LevelColors[FMath::Clamp(Level - 1, 0, LevelColors.Num() - 1)];
+	return true;
+}
+
 ADungeonGenerator::ADungeonGenerator()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -46,7 +56,15 @@ ADungeonGenerator::ADungeonGenerator()
 	if (ForestTheme.Succeeded() && GraveyardTheme.Succeeded() && DungeonTheme.Succeeded())
 	{
 		LevelThemes = { ForestTheme.Object, GraveyardTheme.Object, DungeonTheme.Object };
-	}	LevelTitles = {
+	}
+	LevelColors = {
+		FLinearColor(0.26f, 0.48f, 0.18f), // El Bosque: moss green
+		FLinearColor(0.42f, 0.30f, 0.58f), // El Cementerio: violet
+		FLinearColor(0.62f, 0.44f, 0.22f), // Las Mazmorras: ochre
+		FLinearColor(0.18f, 0.40f, 0.62f), // Las Profundidades: deep blue
+		FLinearColor(0.66f, 0.14f, 0.10f)  // El Abismo: blood red
+	};
+	LevelTitles = {
 		NSLOCTEXT("Dungeon", "Level1", "El Bosque"),
 		NSLOCTEXT("Dungeon", "Level2", "El Cementerio"),
 		NSLOCTEXT("Dungeon", "Level3", "Las Mazmorras"),
@@ -203,7 +221,9 @@ void ADungeonGenerator::SpawnRooms()
 			continue;
 		}
 		URoomThemeData* Theme = LevelThemes.Num() > 0 ? LevelThemes[FMath::Clamp(CurrentLevel - 1, 0, LevelThemes.Num() - 1)].Get() : nullptr;
-		Room->InitializeRoom(this, RoomData, CurrentLevel, RoomSize, Theme);
+		FLinearColor LevelColor;
+		const bool bHasLevelColor = GetLevelColor(CurrentLevel, LevelColor);
+		Room->InitializeRoom(this, RoomData, CurrentLevel, RoomSize, Theme, bHasLevelColor ? &LevelColor : nullptr);
 		UGameplayStatics::FinishSpawningActor(Room, Transform);
 #if WITH_EDITOR
 		Room->SetActorLabel(FString::Printf(TEXT("Room_%s_%d_%d"), *UEnum::GetDisplayValueAsText(RoomData.Type).ToString(),

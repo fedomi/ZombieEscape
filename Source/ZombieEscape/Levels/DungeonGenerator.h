@@ -115,6 +115,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Dungeon")
 	int32 GetMaxLevels() const { return MaxLevels; }
 
+	/** Name of a level (1-based), e.g. "El Cementerio"; empty if it has none. */
+	FText GetLevelTitle(int32 LevelIndex) const;
+
 	UFUNCTION(BlueprintPure, Category = "Dungeon")
 	int32 GetRunSeed() const { return RunSeed; }
 
@@ -196,6 +199,17 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
 	TArray<TObjectPtr<URoomThemeData>> LevelThemes;
 
+	/**
+	 * Signature colour of each level (index 0 = level 1), so every level is recognisable at a glance: it tints the
+	 * walls and door arches of every room and the floor of the combat rooms. Levels past the end use the last colour;
+	 * empty = the theme's own floor colour and untinted walls.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|Rooms")
+	TArray<FLinearColor> LevelColors;
+
+	/** Colour of the given level (1-based), or false when LevelColors is empty. */
+	bool GetLevelColor(int32 Level, FLinearColor& OutColor) const;
+
 	// --- Transition between levels ---
 
 	/** Name of each level shown on the black screen between levels (index 0 = level 1). Empty = only "Nivel N". */
@@ -266,7 +280,6 @@ private:
 	void OnTransitionBlack();
 	/** Fade-in started: give control back to the player. */
 	void OnTransitionFadingIn();
-	FText GetLevelTitle(int32 LevelIndex) const;
 	float GetHealthMultiplier() const { return 1.f + HealthPerLevel * (CurrentLevel - 1); }
 	float GetDamageMultiplier() const { return 1.f + DamagePerLevel * (CurrentLevel - 1); }
 
