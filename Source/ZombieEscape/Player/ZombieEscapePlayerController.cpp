@@ -2,6 +2,23 @@
 
 #include "Player/ZombieEscapePlayerController.h"
 
+#include "UnrealClient.h"
+#include "Weapons/WeaponInventoryComponent.h"
+#include "Weapons/WeaponData.h"
+#include "Player/ZombieEscapeCharacter.h"
+#include "GameFramework/Character.h"
+#include "Weapons/StatusEffectComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/MemoryWriter.h"
+
 #include "Core/ZombieEscapeGameMode.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -152,6 +169,188 @@ void AZombieEscapePlayerController::ScheduleEndScreen()
 			ApplyMenuInputMode(GameHUD->ShowEndScreen(Summary));
 		}
 	}), FMath::Max(0.1f, RestartInputDelay), false);
+}
+
+void AZombieEscapePlayerController::ScreenshotIn(float Delay)
+{
+	FTimerHandle Handle;
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, []()
+	{
+		FScreenshotRequest::RequestScreenshot(true);
+		UE_LOG(LogZombieEscape, Log, TEXT("ScreenshotIn: screenshot requested."));
+	}), FMath::Max(0.01f, Delay), false);
+}
+
+namespace
+{
+	/** HUD icon name -> mesh of the POLYGON Icons pack (/Game/PolygonIcons/Meshes/SM_Icon_<Mesh>). */
+	const TPair<const TCHAR*, const TCHAR*> BakeHudIconsList[] = {
+		{ TEXT("Health"), TEXT("Heart_01") },
+		{ TEXT("Coin"), TEXT("Coin_01") },
+		{ TEXT("Key"), TEXT("Key_01") },
+		{ TEXT("Dynamite"), TEXT("Dynamite_01") },
+		{ TEXT("Ammo"), TEXT("Ammo_01") },
+		{ TEXT("Weapon"), TEXT("Gun_01") },
+		{ TEXT("Boss"), TEXT("Skull_01") },
+		{ TEXT("Level"), TEXT("Tomb_Stone_03") },
+		{ TEXT("Item"), TEXT("Star_01") },
+		{ TEXT("Reload"), TEXT("Refresh_01") },
+		{ TEXT("Male"), TEXT("Gender_Male_01") },
+		{ TEXT("Female"), TEXT("Gender_Female_01") },
+	};
+	constexpr int32 IconBakeSize = 512;
+	// High above the rooms (below the ground the atmosphere hides the sun).
+	const FVector IconBakeOrigin(0.f, 0.f, 20000.f);
+}
+
+void AZombieEscapePlayerController::BakeHudIcons()
+{
+#if !UE_BUILD_SHIPPING
+	IconBakeTarget = NewObject<UTextureRenderTarget2D>(this);
+	IconBakeTarget->ClearColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+	IconBakeTarget->InitCustomFormat(IconBakeSize, IconBakeSize, PF_FloatRGBA, true);
+
+	IconBakeCapture = GetWorld()->SpawnActor<ASceneCapture2D>(IconBakeOrigin - FVector(0.f, 1000.f, 0.f), FRotator(0.f, 90.f, 0.f));
+	USceneCaptureComponent2D* Capture = IconBakeCapture->GetCaptureComponent2D();
+	Capture->ProjectionType = ECameraProjectionMode::Orthographic;
+	Capture->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+	Capture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+	Capture->TextureTarget = IconBakeTarget;
+	Capture->bCaptureEveryFrame = false;
+	Capture->bCaptureOnMovement = false;
+	// Only the mesh, in its own colours (unlit: the map's sun comes from above and darkens the icon faces).
+	Capture->ShowFlags.SetLighting(false);
+	Capture->ShowFlags.SetAtmosphere(false);
+	Capture->ShowFlags.SetFog(false);
+	Capture->ShowFlags.SetCloud(false);
+
+	IconBakeIndex = 0;
+	// The first second lets the icon materials compile.
+	GetWorldTimerManager().SetTimer(IconBakeTimer, this, &AZombieEscapePlayerController::BakeNextHudIcon, 0.5f, true, 2.f);
+	UE_LOG(LogZombieEscape, Log, TEXT("BakeHudIcons: %d icons."), int32(UE_ARRAY_COUNT(BakeHudIconsList)));
+#endif
+}
+
+void AZombieEscapePlayerController::BakeNextHudIcon()
+{
+#if !UE_BUILD_SHIPPING
+	if (IconBakeCapture == nullptr)
+	{
+		return;
+	}
+	if (IconBakePending == nullptr)
+	{
+		// Odd ticks: spawn the next icon (or finish).
+		if (IconBakeIndex >= int32(UE_ARRAY_COUNT(BakeHudIconsList)))
+		{
+			GetWorldTimerManager().ClearTimer(IconBakeTimer);
+			IconBakeCapture->Destroy();
+			IconBakeCapture = nullptr;
+			UE_LOG(LogZombieEscape, Log, TEXT("BakeHudIcons: done."));
+			return;
+		}
+		const TPair<const TCHAR*, const TCHAR*>& Next = BakeHudIconsList[IconBakeIndex];
+		const FString NextPath = FString::Printf(TEXT("/Game/PolygonIcons/Meshes/SM_Icon_%s.SM_Icon_%s"), Next.Value, Next.Value);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *NextPath);
+		if (Mesh == nullptr)
+		{
+			UE_LOG(LogZombieEscape, Warning, TEXT("BakeHudIcons: missing %s"), *NextPath);
+			++IconBakeIndex;
+			return;
+		}
+		IconBakePending = GetWorld()->SpawnActor<AStaticMeshActor>(IconBakeOrigin, FRotator::ZeroRotator);
+		IconBakePending->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		IconBakePending->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+		return;
+	}
+
+	// Even ticks: capture the icon spawned on the previous tick.
+	const TPair<const TCHAR*, const TCHAR*>& Entry = BakeHudIconsList[IconBakeIndex++];
+	const FString MeshPath = Entry.Value;
+	AStaticMeshActor* Icon = IconBakePending;
+	IconBakePending = nullptr;
+	const FBox Bounds = Icon->GetComponentsBoundingBox();
+	const FVector Center = Bounds.GetCenter();
+	const FVector Extent = Bounds.GetExtent();
+
+	// The pack's icons are flat along Y and face -Y: look at them from -Y.
+	USceneCaptureComponent2D* Capture = IconBakeCapture->GetCaptureComponent2D();
+	IconBakeCapture->SetActorLocationAndRotation(Center - FVector(0.f, 1000.f, 0.f), FRotator(0.f, 90.f, 0.f));
+	Capture->OrthoWidth = FMath::Max(Extent.X, Extent.Z) * 2.f * 1.1f;
+	Capture->ShowOnlyActors = { Icon };
+	// Colour, then depth for the mask (the scene colour alpha is not usable). Captured twice: the first one can
+	// still miss streamed-in textures.
+	auto CaptureFloats = [this, Capture](ESceneCaptureSource Source, TArray<FFloat16Color>& Out)
+	{
+		Capture->CaptureSource = Source;
+		Capture->CaptureScene();
+		Capture->CaptureScene();
+		if (FTextureRenderTargetResource* Resource = IconBakeTarget->GameThread_GetRenderTargetResource())
+		{
+			Resource->ReadFloat16Pixels(Out);
+		}
+	};
+	TArray<FFloat16Color> Pixels;
+	TArray<FFloat16Color> Depth;
+	CaptureFloats(ESceneCaptureSource::SCS_SceneColorHDR, Pixels);
+	CaptureFloats(ESceneCaptureSource::SCS_SceneDepth, Depth);
+	Icon->Destroy();
+	if (Pixels.Num() != IconBakeSize * IconBakeSize || Depth.Num() != Pixels.Num())
+	{
+		UE_LOG(LogZombieEscape, Warning, TEXT("BakeHudIcons: could not read %s"), Entry.Key);
+		return;
+	}
+
+	TArray<uint8> Bytes;
+	FMemoryWriter Writer(Bytes);
+	uint32 Width = IconBakeSize, Height = IconBakeSize;
+	Writer << Width << Height;
+	for (int32 Index = 0; Index < Pixels.Num(); ++Index)
+	{
+		const FFloat16Color& Pixel = Pixels[Index];
+		// Opaque where something is closer than the far background (the capture is 1000 cm away).
+		float R = Pixel.R.GetFloat(), G = Pixel.G.GetFloat(), B = Pixel.B.GetFloat();
+		float A = Depth[Index].R.GetFloat() < 5000.f ? 1.f : 0.f;
+		Writer << R << G << B << A;
+	}
+	const FString OutPath = FPaths::ProjectDir() / TEXT("SourceArt/UI/Icons") / (FString(Entry.Key) + TEXT(".rgba"));
+	FFileHelper::SaveArrayToFile(Bytes, *OutPath);
+	UE_LOG(LogZombieEscape, Log, TEXT("BakeHudIcons: %s <- %s"), *OutPath, *MeshPath);
+#endif
+}
+
+void AZombieEscapePlayerController::DebugStatus(const FString& Effect)
+{
+	FStatusEffectSpec Spec;
+	Spec.EffectClass = Effect.Equals(TEXT("Burn"), ESearchCase::IgnoreCase)
+		? TSubclassOf<UStatusEffectComponent>(UBurnStatusEffect::StaticClass())
+		: TSubclassOf<UStatusEffectComponent>(UPoisonStatusEffect::StaticClass());
+	Spec.Duration = 30.f;
+	Spec.Magnitude = 0.f;
+	TArray<AActor*> Targets;
+	UGameplayStatics::GetAllActorsOfClass(this, ACharacter::StaticClass(), Targets);
+	for (AActor* Target : Targets)
+	{
+		UStatusEffectComponent::ApplyStatusEffect(Target, Spec, nullptr, nullptr, FVector::ZeroVector);
+	}
+}
+
+void AZombieEscapePlayerController::DebugAim(float X, float Y)
+{
+	if (AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn()))
+	{
+		PlayerCharacter->DebugSetAimInput(FVector2D(X, Y));
+	}
+}
+
+void AZombieEscapePlayerController::DebugGiveWeapon(const FString& Name)
+{
+	AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn());
+	const FString Path = FString::Printf(TEXT("/Game/Weapons/Data/DA_Weapon_%s.DA_Weapon_%s"), *Name, *Name);
+	if (UWeaponData* Data = LoadObject<UWeaponData>(nullptr, *Path); PlayerCharacter != nullptr && Data != nullptr)
+	{
+		PlayerCharacter->GetWeaponInventory()->AddWeapon(Data);
+	}
 }
 
 void AZombieEscapePlayerController::DungeonSeed(int32 Seed)

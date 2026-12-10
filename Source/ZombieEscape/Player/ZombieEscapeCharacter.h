@@ -80,6 +80,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool WantsToFire() const;
 
+	/** Debug: aims (and so fires) as if the aim stick were held at Input (screen space; zero releases it). */
+	void DebugSetAimInput(const FVector2D& Input) { AimInput = Input; }
+
 	UFUNCTION(BlueprintPure, Category = "Health")
 	bool IsDead() const;
 
@@ -124,6 +127,9 @@ public:
 	FORCEINLINE UPlayerStatsComponent* GetPlayerStats() const { return PlayerStats; }
 	FORCEINLINE UCameraFeedbackComponent* GetCameraFeedback() const { return CameraFeedback; }
 
+	/** Selectable looks (male, female): also shown by the character selection screen. */
+	const TArray<FPlayerModel>& GetPlayerModels() const { return PlayerModels; }
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -154,6 +160,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> PlaceDynamiteAction;
+
+	/** Reloads the active weapon's magazine (R). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> ReloadAction;
 
 	// --- Dynamite ---
 
@@ -220,6 +230,7 @@ private:
 	void OnSwitchWeapon(const FInputActionValue& Value);
 	void OnInteract(const FInputActionValue& Value);
 	void OnPlaceDynamite(const FInputActionValue& Value);
+	void OnReload(const FInputActionValue& Value);
 
 	void UpdateFacing(float DeltaSeconds);
 	void UpdateFiring();

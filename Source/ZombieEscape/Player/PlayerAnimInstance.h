@@ -11,6 +11,17 @@ class UAnimSequence;
 class UBlendSpace;
 class UPlayerAnimInstance;
 
+/** Melee swing pose over time, kept apart so it can be unit tested. */
+struct ZOMBIEESCAPE_API FMeleeSwingCurves
+{
+	/**
+	 * Right arm pitch (deg, + = forward/up), arm yaw and spine yaw (deg, + = towards the right) Time seconds after
+	 * a swing: a short wind-up to the right, the swing across to the left, then the return. False outside it.
+	 */
+	static bool Evaluate(float Time, float WindupTime, float StrikeTime, float RecoverTime, float ArmPitch, float ArmYawRight,
+		float ArmYawLeft, float SpineYaw, float& OutArmPitch, float& OutArmYaw, float& OutSpineYaw);
+};
+
 /**
  * Worker-thread side of UPlayerAnimInstance: builds the pose without an anim graph.
  *   Base layer: the idle/walk/run blend space, by speed (whole body).
@@ -54,6 +65,7 @@ private:
 	void SampleAt(const UAnimSequence* Animation, float NormalizedTime, FPoseContext& OutPose) const;
 	void RefreshMasks(const FBoneContainer& Bones);
 	void ApplyArmLayer(FPoseContext& Output);
+	void ApplySwingLayer(FPoseContext& Output);
 
 	/** Per compact bone: whether it is one of RootNames or below one of them. */
 	static void BuildChainMask(const FBoneContainer& Bones, const TArray<FName>& RootNames, TArray<bool>& OutMask);
@@ -68,6 +80,11 @@ private:
 	TObjectPtr<const UAnimSequence> ArmRaisedPose;
 	FName ArmRootBone;
 	float ArmWeight = 0.f;
+	FName SwingArmBone;
+	FName SwingSpineBone;
+	float SwingArmPitch = 0.f;
+	float SwingArmYaw = 0.f;
+	float SwingSpineYaw = 0.f;
 	bool bForwardUsesBaseLocomotion = true;
 	float BaseLeftFootPlant = 0.93f;
 	float JogLeftFootPlant = 0.f;
@@ -163,6 +180,42 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm", meta = (ClampMin = "0"))
 	float ArmBlendTime = 0.1f;
 
+	// --- Melee swing (bat): procedural, played every time a melee weapon swings ---
+
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
+	FName SwingArmBone = TEXT("upperarm_r");
+
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
+	FName SwingSpineBone = TEXT("spine_03");
+
+	/** Seconds to pull the bat back to the right. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing", meta = (ClampMin = "0"))
+	float SwingWindupTime = 0.06f;
+
+	/** Seconds of the swing across the body. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing", meta = (ClampMin = "0.01"))
+	float SwingStrikeTime = 0.14f;
+
+	/** Seconds to return to the normal pose. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing", meta = (ClampMin = "0.01"))
+	float SwingRecoverTime = 0.25f;
+
+	/** Arm raised forward while swinging (deg; it hangs at 0). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
+	float SwingArmPitch = 75.f;
+
+	/** Arm turned to the right at the end of the wind-up (deg). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
+	float SwingArmYawRight = 55.f;
+
+	/** Arm turned to the left at the end of the swing (deg). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
+	float SwingArmYawLeft = 70.f;
+
+	/** Torso twist that follows the arm (deg). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
+	float SwingSpineYaw = 25.f;
+
 protected:
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
@@ -171,6 +224,13 @@ protected:
 private:
 	/** Whether the owner is firing a weapon that raises the arm. */
 	bool ShouldRaiseArm() const;
+
+	/** Seconds since the active melee weapon swung (negative: no melee weapon or no swing). */
+	float GetMeleeSwingTime() const;
+
+	float CurrentSwingArmPitch = 0.f;
+	float CurrentSwingArmYaw = 0.f;
+	float CurrentSwingSpineYaw = 0.f;
 
 	float Speed = 0.f;
 	float Direction = 0.f;

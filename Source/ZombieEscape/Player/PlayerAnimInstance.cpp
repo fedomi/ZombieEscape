@@ -25,6 +25,42 @@ namespace
 	}
 }
 
+bool FMeleeSwingCurves::Evaluate(float Time, float WindupTime, float StrikeTime, float RecoverTime, float ArmPitch,
+	float ArmYawRight, float ArmYawLeft, float SpineYaw, float& OutArmPitch, float& OutArmYaw, float& OutSpineYaw)
+{
+	WindupTime = FMath::Max(WindupTime, 0.f);
+	StrikeTime = FMath::Max(StrikeTime, KINDA_SMALL_NUMBER);
+	RecoverTime = FMath::Max(RecoverTime, KINDA_SMALL_NUMBER);
+	if (Time < 0.f || Time > WindupTime + StrikeTime + RecoverTime)
+	{
+		return false;
+	}
+	if (Time < WindupTime)
+	{
+		// Pull back to the right.
+		const float Alpha = FMath::InterpEaseOut(0.f, 1.f, Time / WindupTime, 2.f);
+		OutArmPitch = ArmPitch * Alpha;
+		OutArmYaw = ArmYawRight * Alpha;
+		OutSpineYaw = SpineYaw * Alpha;
+		return true;
+	}
+	if (Time < WindupTime + StrikeTime)
+	{
+		// Swing across to the left.
+		const float Alpha = FMath::InterpEaseIn(0.f, 1.f, (Time - WindupTime) / StrikeTime, 2.f);
+		OutArmPitch = ArmPitch;
+		OutArmYaw = FMath::Lerp(ArmYawRight, -ArmYawLeft, Alpha);
+		OutSpineYaw = FMath::Lerp(SpineYaw, -SpineYaw, Alpha);
+		return true;
+	}
+	// Back to the normal pose.
+	const float Alpha = FMath::InterpEaseInOut(0.f, 1.f, (Time - WindupTime - StrikeTime) / RecoverTime, 2.f);
+	OutArmPitch = FMath::Lerp(ArmPitch, 0.f, Alpha);
+	OutArmYaw = FMath::Lerp(-ArmYawLeft, 0.f, Alpha);
+	OutSpineYaw = FMath::Lerp(-SpineYaw, 0.f, Alpha);
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Instance (game thread)
 // ---------------------------------------------------------------------------
@@ -57,6 +93,12 @@ void UPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 		? FMath::FInterpConstantTo(ArmWeight, TargetArmWeight, DeltaSeconds, 1.f / ArmBlendTime)
 		: TargetArmWeight;
 
+	CurrentSwingArmPitch = 0.f;
+	CurrentSwingArmYaw = 0.f;
+	CurrentSwingSpineYaw = 0.f;
+	FMeleeSwingCurves::Evaluate(GetMeleeSwingTime(), SwingWindupTime, SwingStrikeTime, SwingRecoverTime, SwingArmPitch,
+		SwingArmYawRight, SwingArmYawLeft, SwingSpineYaw, CurrentSwingArmPitch, CurrentSwingArmYaw, CurrentSwingSpineYaw);
+
 	const APawn* Pawn = TryGetPawnOwner();
 	if (Pawn == nullptr)
 	{
@@ -86,6 +128,19 @@ bool UPlayerAnimInstance::ShouldRaiseArm() const
 	const AWeaponBase* Weapon = Inventory ? Inventory->GetActiveWeapon() : nullptr;
 	const UWeaponData* Data = Weapon ? Weapon->GetWeaponData() : nullptr;
 	return Data != nullptr && Data->bRaiseArmWhenFiring;
+}
+
+float UPlayerAnimInstance::GetMeleeSwingTime() const
+{
+	const AZombieEscapeCharacter* Character = Cast<AZombieEscapeCharacter>(TryGetPawnOwner());
+	if (Character == nullptr || Character->IsDead())
+	{
+		return -1.f;
+	}
+	const UWeaponInventoryComponent* Inventory = Character->GetWeaponInventory();
+	const AWeaponBase* Weapon = Inventory ? Inventory->GetActiveWeapon() : nullptr;
+	const UWeaponData* Data = Weapon ? Weapon->GetWeaponData() : nullptr;
+	return (Data != nullptr && Data->FireMode == EWeaponFireMode::Melee) ? Weapon->GetTimeSinceLastFire() : -1.f;
 }
 
 FAnimInstanceProxy* UPlayerAnimInstance::CreateAnimInstanceProxy()
@@ -120,6 +175,11 @@ void FPlayerAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float De
 	}
 	ArmRaisedPose = Instance->ArmRaisedPose;
 	ArmWeight = Instance->ArmWeight;
+	SwingArmBone = Instance->SwingArmBone;
+	SwingSpineBone = Instance->SwingSpineBone;
+	SwingArmPitch = Instance->CurrentSwingArmPitch;
+	SwingArmYaw = Instance->CurrentSwingArmYaw;
+	SwingSpineYaw = Instance->CurrentSwingSpineYaw;
 	bForwardUsesBaseLocomotion = Instance->bForwardUsesBaseLocomotion;
 	BaseLeftFootPlant = Instance->BaseLeftFootPlant;
 	JogLeftFootPlant = Instance->JogLeftFootPlant;
@@ -183,6 +243,7 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	if (LegWeight <= 0.f || LegA == nullptr)
 	{
 		ApplyArmLayer(Output);
+		ApplySwingLayer(Output);
 		return true;
 	}
 
@@ -210,7 +271,43 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	}
 
 	ApplyArmLayer(Output);
+	ApplySwingLayer(Output);
 	return true;
+}
+
+void FPlayerAnimInstanceProxy::ApplySwingLayer(FPoseContext& Output)
+{
+	if (FMath::IsNearlyZero(SwingArmPitch) && FMath::IsNearlyZero(SwingArmYaw) && FMath::IsNearlyZero(SwingSpineYaw))
+	{
+		return;
+	}
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	auto FindBone = [&Bones](const FName& Name)
+	{
+		const int32 MeshIndex = Bones.GetPoseBoneIndexForBoneName(Name);
+		return MeshIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+	};
+
+	// Rotations in mesh component space (+Y forward, +Z up, +X the character's left), turned into each bone's
+	// local space with its parent's rotation in the unmodified pose.
+	FCSPose<FCompactPose> PoseCS;
+	PoseCS.InitPose(Output.Pose);
+	auto Rotate = [&](const FCompactPoseBoneIndex Index, const FQuat& Delta)
+	{
+		if (Index.GetInt() == INDEX_NONE)
+		{
+			return;
+		}
+		const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Index);
+		const FQuat ParentRotation = Parent.GetInt() != INDEX_NONE ? PoseCS.GetComponentSpaceTransform(Parent).GetRotation() : FQuat::Identity;
+		FTransform& Bone = Output.Pose[Index];
+		Bone.SetRotation((ParentRotation.Inverse() * Delta * ParentRotation * Bone.GetRotation()).GetNormalized());
+	};
+	// Yaw about +Z turns forward towards -X, i.e. to the character's right. Pitch about +X raises the arm forward.
+	const FQuat Yaw(FVector::UpVector, FMath::DegreesToRadians(SwingArmYaw));
+	const FQuat Pitch(FVector::ForwardVector, FMath::DegreesToRadians(SwingArmPitch));
+	Rotate(FindBone(SwingSpineBone), FQuat(FVector::UpVector, FMath::DegreesToRadians(SwingSpineYaw)));
+	Rotate(FindBone(SwingArmBone), Yaw * Pitch);
 }
 
 void FPlayerAnimInstanceProxy::ApplyArmLayer(FPoseContext& Output)

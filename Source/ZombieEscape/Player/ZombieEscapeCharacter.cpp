@@ -2,6 +2,8 @@
 
 #include "Player/ZombieEscapeCharacter.h"
 
+#include "Core/ZombieEscapeGameInstance.h"
+
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -150,6 +152,10 @@ AZombieEscapeCharacter::AZombieEscapeCharacter()
 	static ConstructorHelpers::FObjectFinder<UInputAction> PlaceDynamiteActionAsset(TEXT("/Game/Core/Input/IA_PlaceDynamite.IA_PlaceDynamite"));
 	PlaceDynamiteAction = PlaceDynamiteActionAsset.Object;
 
+	// Created by Tools/Python/setup_reload_input.py.
+	static ConstructorHelpers::FObjectFinder<UInputAction> ReloadActionAsset(TEXT("/Game/Core/Input/IA_Reload.IA_Reload"));
+	ReloadAction = ReloadActionAsset.Object;
+
 	DynamiteClass = ADynamite::StaticClass();
 }
 
@@ -157,6 +163,15 @@ void AZombieEscapeCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// Look chosen on the character selection screen (kept for the whole game session).
+	if (const UZombieEscapeGameInstance* GameInstance = GetGameInstance<UZombieEscapeGameInstance>())
+	{
+		if (GameInstance->SelectedPlayerModel >= 0)
+		{
+			PlayerModelIndex = GameInstance->SelectedPlayerModel;
+			bRandomPlayerModel = false;
+		}
+	}
 	ApplyPlayerModel();
 	Dynamite = StartingDynamite;
 
@@ -280,6 +295,10 @@ void AZombieEscapeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	{
 		EnhancedInput->BindAction(PlaceDynamiteAction, ETriggerEvent::Started, this, &AZombieEscapeCharacter::OnPlaceDynamite);
 	}
+	if (ReloadAction)
+	{
+		EnhancedInput->BindAction(ReloadAction, ETriggerEvent::Started, this, &AZombieEscapeCharacter::OnReload);
+	}
 }
 
 FVector AZombieEscapeCharacter::ScreenInputToWorld(const FVector2D& Input) const
@@ -346,6 +365,18 @@ void AZombieEscapeCharacter::AddKeys(int32 Amount)
 void AZombieEscapeCharacter::OnPlaceDynamite(const FInputActionValue& Value)
 {
 	PlaceDynamite();
+}
+
+void AZombieEscapeCharacter::OnReload(const FInputActionValue& Value)
+{
+	if (IsDead())
+	{
+		return;
+	}
+	if (AWeaponBase* Weapon = WeaponInventory->GetActiveWeapon())
+	{
+		Weapon->StartReload();
+	}
 }
 
 void AZombieEscapeCharacter::AddDynamite(int32 Amount)

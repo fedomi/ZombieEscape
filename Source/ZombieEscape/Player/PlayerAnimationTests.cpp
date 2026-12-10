@@ -136,4 +136,31 @@ bool FPlayerArmRaiseTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPlayerMeleeSwingTest, "ZombieEscape.Player.MeleeSwing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FPlayerMeleeSwingTest::RunTest(const FString& Parameters)
+{
+	// Wind-up 0.06 s, swing 0.14 s, return 0.25 s; arm 75 deg forward, 55 right, 70 left; spine 25.
+	float Pitch = 0.f, Yaw = 0.f, Spine = 0.f;
+	auto Eval = [&](float Time)
+	{
+		return FMeleeSwingCurves::Evaluate(Time, 0.06f, 0.14f, 0.25f, 75.f, 55.f, 70.f, 25.f, Pitch, Yaw, Spine);
+	};
+	TestFalse(TEXT("No swing"), Eval(-1.f));
+	TestFalse(TEXT("Swing over"), Eval(0.5f));
+	TestTrue(TEXT("Start"), Eval(0.f));
+	TestEqual(TEXT("Starts at rest"), Yaw, 0.f);
+	TestTrue(TEXT("End of wind-up"), Eval(0.06f));
+	TestEqual(TEXT("Bat pulled to the right"), Yaw, 55.f, 0.01f);
+	TestEqual(TEXT("Arm forward"), Pitch, 75.f, 0.01f);
+	TestTrue(TEXT("End of swing"), Eval(0.2f));
+	TestEqual(TEXT("Bat across to the left"), Yaw, -70.f, 0.01f);
+	TestEqual(TEXT("Torso twisted left"), Spine, -25.f, 0.01f);
+	TestTrue(TEXT("End of return"), Eval(0.45f));
+	TestEqual(TEXT("Back at rest"), Yaw, 0.f, 0.01f);
+	TestEqual(TEXT("Arm lowered"), Pitch, 0.f, 0.01f);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

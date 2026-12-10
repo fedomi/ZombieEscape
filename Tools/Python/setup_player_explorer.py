@@ -2,9 +2,11 @@
 Last Descent - POLYGON Explorer Kit player models.
 
   * Re-saves the UE 4.25 pack assets copied to /Game/PolygonExplorers (upgrades them to 5.3).
-  * Imports SK_Chr_Explorer_Male_01 / Female_01 from SourceArt onto the UE4 mannequin skeleton used by the
-    zombies (/Game/PolygonCityZombies/EpicContent/Mannequin/Character/Mesh/UE4_Mannequin_Skeleton), so the
-    player can use the same locomotion AnimBP. The Explorer rig uses the UE4 mannequin bone names.
+  * Imports the Explorer male / female onto the UE4 mannequin skeleton used by the zombies
+    (/Game/PolygonCityZombies/EpicContent/Mannequin/Character/Mesh/UE4_Mannequin_Skeleton), so the player can use
+    the same animations. The pack's own FBX has the mannequin bone names but not its bone axes (mannequin
+    animations twisted the body), so the files imported are SourceArt/Player/SK_Explorer_<Gender>_01_UE4.fbx:
+    the same meshes skinned to the mannequin rig by Tools/Blender/rebind_explorer_to_mannequin.py.
   * Assigns the pack's materials and reports attachment bounds.
 
 Run headless:
@@ -17,6 +19,8 @@ import unreal
 
 PROJECT_DIR = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 SOURCE_DIR = os.path.join(PROJECT_DIR, "SourceArt", "Synty", "POLYGON_Explorer_Kit_SourceFiles_v3", "FBX", "Characters")
+# Explorer meshes rebound to the UE4 mannequin rig (Tools/Blender/rebind_explorer_to_mannequin.py).
+REBOUND_DIR = os.path.join(PROJECT_DIR, "SourceArt", "Player")
 PACK_PATH = "/Game/PolygonExplorers"
 DEST_PATH = "/Game/Player/Meshes"
 SKELETON = "/Game/PolygonCityZombies/EpicContent/Mannequin/Character/Mesh/UE4_Mannequin_Skeleton"
@@ -40,7 +44,7 @@ def resave_pack():
     log("Re-saved %d pack assets" % count)
 
 
-def import_character(fbx_name, dest_name, pack_mesh_path):
+def import_character(fbx_path, dest_name, pack_mesh_path):
     skeleton = eal.load_asset(SKELETON)
     if skeleton is None:
         log("UE4 mannequin skeleton not found: " + SKELETON)
@@ -60,7 +64,7 @@ def import_character(fbx_name, dest_name, pack_mesh_path):
     sk_data.set_editor_property("update_skeleton_reference_pose", False)
 
     task = unreal.AssetImportTask()
-    task.set_editor_property("filename", os.path.join(SOURCE_DIR, fbx_name))
+    task.set_editor_property("filename", fbx_path)
     task.set_editor_property("destination_path", DEST_PATH)
     task.set_editor_property("destination_name", dest_name)
     task.set_editor_property("automated", True)
@@ -71,7 +75,7 @@ def import_character(fbx_name, dest_name, pack_mesh_path):
 
     mesh = eal.load_asset(DEST_PATH + "/" + dest_name)
     if not isinstance(mesh, unreal.SkeletalMesh):
-        log("Import FAILED for %s (skeleton hierarchy mismatch?)" % fbx_name)
+        log("Import FAILED for %s (skeleton hierarchy mismatch?)" % fbx_path)
         return None
 
     # Materials from the original pack mesh, slot by slot.
@@ -157,9 +161,9 @@ def import_revolver():
 
 def main():
     resave_pack()
-    import_character("SK_Chr_Explorer_Male_01.fbx", "SK_Explorer_Male_01",
+    import_character(os.path.join(REBOUND_DIR, "SK_Explorer_Male_01_UE4.fbx"), "SK_Explorer_Male_01",
                      PACK_PATH + "/Meshes/Character/SK_Chr_Explorer_Male_01")
-    import_character("SK_Chr_Explorer_Female_01.fbx", "SK_Explorer_Female_01",
+    import_character(os.path.join(REBOUND_DIR, "SK_Explorer_Female_01_UE4.fbx"), "SK_Explorer_Female_01",
                      PACK_PATH + "/Meshes/Character/SK_Chr_Explorer_Female_01")
     report_attachments()
     import_revolver()
