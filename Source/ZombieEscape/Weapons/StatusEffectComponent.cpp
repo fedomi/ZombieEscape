@@ -6,6 +6,7 @@
 #include "Enemies/ZombieEscapeEnemyBase.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/MeshComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/PlayerStatsComponent.h"
 
@@ -26,12 +27,12 @@ UStatusEffectComponent* UStatusEffectComponent::ApplyStatusEffect(AActor* Target
 	{
 		return nullptr;
 	}
-	if (const UHealthComponent* Health = Target->FindComponentByClass<UHealthComponent>())
+	// Only living things (player, zombies) take effects: a poison spit hitting a wall must not poison (and tint)
+	// the room.
+	const UHealthComponent* Health = Target->FindComponentByClass<UHealthComponent>();
+	if (Health == nullptr || Health->IsDead())
 	{
-		if (Health->IsDead())
-		{
-			return nullptr;
-		}
+		return nullptr;
 	}
 	if (Spec.EffectClass->IsChildOf<UPoisonStatusEffect>())
 	{
@@ -51,6 +52,7 @@ UStatusEffectComponent* UStatusEffectComponent::ApplyStatusEffect(AActor* Target
 			Effect->InstigatorController = InInstigator;
 			Effect->HitDirection = InHitDirection.GetSafeNormal2D();
 			Effect->OnEffectRefreshed(Spec);
+			RefreshStatusTint(Target);
 			return Effect;
 		}
 	}
@@ -63,7 +65,37 @@ UStatusEffectComponent* UStatusEffectComponent::ApplyStatusEffect(AActor* Target
 	Effect->HitDirection = InHitDirection.GetSafeNormal2D();
 	Effect->RegisterComponent();
 	Effect->OnEffectApplied();
+	RefreshStatusTint(Target);
 	return Effect;
+}
+
+void UStatusEffectComponent::RefreshStatusTint(AActor* Target)
+{
+	if (Target == nullptr)
+	{
+		return;
+	}
+	// The effect with the most time left decides the colour (green poison, red fire). Stencil values match the
+	// toon post-process (M_PP_Toon, Tools/Python/setup_toon_style.py): 1 = poison, 2 = burn.
+	int32 Stencil = 0;
+	float BestRemaining = -1.f;
+	TInlineComponentArray<UStatusEffectComponent*> Effects(Target);
+	for (const UStatusEffectComponent* Effect : Effects)
+	{
+		if (Effect->bRemoved || Effect->GetStatusTintStencil() == 0 || Effect->GetRemainingTime() <= BestRemaining)
+		{
+			continue;
+		}
+		BestRemaining = Effect->GetRemainingTime();
+		Stencil = Effect->GetStatusTintStencil();
+	}
+
+	TInlineComponentArray<UMeshComponent*> Meshes(Target);
+	for (UMeshComponent* Mesh : Meshes)
+	{
+		Mesh->SetRenderCustomDepth(Stencil != 0);
+		Mesh->SetCustomDepthStencilValue(Stencil);
+	}
 }
 
 void UStatusEffectComponent::OnEffectRefreshed(const FStatusEffectSpec& Spec)
@@ -113,6 +145,7 @@ void UStatusEffectComponent::RemoveEffect()
 	}
 	bRemoved = true;
 	OnEffectRemoved();
+	RefreshStatusTint(GetOwner());
 	DestroyComponent();
 }
 

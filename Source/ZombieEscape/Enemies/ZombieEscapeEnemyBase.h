@@ -89,6 +89,11 @@ public:
 
 	FORCEINLINE float GetDetectionRadius() const { return DetectionRadius; }
 	FORCEINLINE float GetAttackRange() const { return AttackRange; }
+
+	FORCEINLINE float GetAttackWindup() const { return AttackWindup; }
+
+	/** Seconds since the last attack started (wind-up included); negative if it never attacked. For the animation. */
+	float GetTimeSinceAttackStart() const;
 	FORCEINLINE float GetPreferredMinDistance() const { return PreferredMinDistance; }
 	FORCEINLINE float GetKnockbackResistance() const { return KnockbackResistance; }
 	FORCEINLINE float GetMovementSpeed() const { return MovementSpeed; }
@@ -177,6 +182,7 @@ private:
 	FTimerHandle HitFlashTimer;
 	bool bAttacking = false;
 	double NextAttackTime = 0.0;
+	double AttackStartTime = -1.0;
 	double ActiveFromTime = 0.0;
 	float PendingHealthMultiplier = 1.f;
 	FTimerHandle AttackTimer;

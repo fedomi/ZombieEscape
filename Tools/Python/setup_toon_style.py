@@ -17,7 +17,7 @@ BackgroundDepth) is painted BackgroundColor, black by default, so only the rooms
 the real sky, so the ambient light does not change.
 
 Tune MI_PP_Toon's parameters in the editor; re-running this script resets the parent material but keeps the
-instance's overrides. Idempotent.
+instance's overrides. Poisoned / burning characters (custom stencil 1 / 2) are tinted green / red. Idempotent.
 
 Run headless:
     UnrealEditor-Cmd.exe ZombieEscape.uproject -run=pythonscript -script="<abs path>/setup_toon_style.py"
@@ -39,6 +39,13 @@ PARAMS = {
     "Desaturation": -0.4,    # Saturation removed; negative values make colours more vivid.
     "Brightness": 0.9,       # Final multiplier.
     "BackgroundDepth": 100000.0,  # Pixels farther than this (cm) are background: the sky around the rooms.
+    "StatusTintAmount": 0.8,  # How strongly poisoned / burning characters take their status colour.
+    "StatusTintBrightness": 2.0,  # Brightness of the status colour (times the pixel's toon luminance).
+}
+# Status colours by custom stencil value, written by UStatusEffectComponent::RefreshStatusTint (r.CustomDepth=3).
+STATUS_TINTS = {
+    "PoisonTint": (1, unreal.LinearColor(0.25, 1.0, 0.15, 1.0)),
+    "BurnTint": (2, unreal.LinearColor(1.0, 0.18, 0.06, 1.0)),
 }
 BACKGROUND_COLOR = unreal.LinearColor(0.0, 0.0, 0.0, 1.0)
 
@@ -171,6 +178,42 @@ def build_material():
     g.link(with_reference, toon, "A")
     g.link(brightness, toon, "B")
 
+    # Status colours: characters whose custom stencil is 1 (poisoned) or 2 (burning) are recoloured green / red,
+    # keeping their toon shading (luminance).
+    stencil_tex = g.node(unreal.MaterialExpressionSceneTexture, 500, scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_STENCIL)
+    stencil = g.node(unreal.MaterialExpressionComponentMask, 700, r=True, g=False, b=False, a=False)
+    g.link(stencil_tex, stencil, "", "Color")
+    toon_lum = g.luminance(toon, 900)
+    tint_amount = g.param("StatusTintAmount", 900)
+    tint_brightness = g.param("StatusTintBrightness", 900)
+    shaded = g.node(unreal.MaterialExpressionMultiply, 1100)
+    g.link(toon_lum, shaded, "A")
+    g.link(tint_brightness, shaded, "B")
+    status = toon
+    for name, (value, color) in STATUS_TINTS.items():
+        offset = g.node(unreal.MaterialExpressionSubtract, 1100, const_b=float(value))
+        g.link(stencil, offset, "A")
+        distance = g.node(unreal.MaterialExpressionAbs, 1300)
+        g.link(offset, distance)
+        clamped = g.node(unreal.MaterialExpressionSaturate, 1500)
+        g.link(distance, clamped)
+        match = g.node(unreal.MaterialExpressionOneMinus, 1700)
+        g.link(clamped, match)
+        weight = g.node(unreal.MaterialExpressionMultiply, 1900)
+        g.link(match, weight, "A")
+        g.link(tint_amount, weight, "B")
+        tint = g.node(unreal.MaterialExpressionVectorParameter, 1100, parameter_name=name, default_value=color)
+        tint_rgb = g.node(unreal.MaterialExpressionComponentMask, 1300, r=True, g=True, b=True, a=False)
+        g.link(tint, tint_rgb)
+        coloured = g.node(unreal.MaterialExpressionMultiply, 1500)
+        g.link(tint_rgb, coloured, "A")
+        g.link(shaded, coloured, "B")
+        blended = g.node(unreal.MaterialExpressionLinearInterpolate, 2100)
+        g.link(status, blended, "A")
+        g.link(coloured, blended, "B")
+        g.link(weight, blended, "Alpha")
+        status = blended
+
     # Keep the original image where there is no G-buffer colour (sky, unlit effects).
     has_surface = g.node(unreal.MaterialExpressionMultiply, -1300, const_b=1000.0)
     g.link(diffuse_lum, has_surface, "A")
@@ -178,7 +221,7 @@ def build_material():
     g.link(has_surface, surface_mask)
     result = g.node(unreal.MaterialExpressionLinearInterpolate, 1100)
     g.link(scene, result, "A")
-    g.link(toon, result, "B")
+    g.link(status, result, "B")
     g.link(surface_mask, result, "Alpha")
 
     # Background (sky, far away): flat BackgroundColor instead of the blue atmosphere.

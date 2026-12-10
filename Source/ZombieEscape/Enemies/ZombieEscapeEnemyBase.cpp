@@ -10,6 +10,7 @@
 #include "Core/CombatLibrary.h"
 #include "Core/HealthComponent.h"
 #include "Enemies/ZombieAIController.h"
+#include "Enemies/ZombieAnimInstance.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -48,12 +49,9 @@ AZombieEscapeEnemyBase::AZombieEscapeEnemyBase()
 	GetMesh()->SetRelativeLocation(FVector(0.f, 0.f, -88.f)); // Mesh origin is at the feet.
 	GetMesh()->SetRelativeRotation(FRotator(0.f, -90.f, 0.f)); // Mesh faces +Y, actor faces +X.
 
-	static ConstructorHelpers::FClassFinder<UAnimInstance> ZombieAnimBlueprint(TEXT("/Game/PolygonCityZombies/EpicContent/Mannequin/Animations/ThirdPerson_AnimBP"));
-	if (ZombieAnimBlueprint.Succeeded())
-	{
-		GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
-		GetMesh()->SetAnimInstanceClass(ZombieAnimBlueprint.Class);
-	}
+	// Native animation (locomotion of the pack's ThirdPerson_AnimBP plus reach and attack swing).
+	GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	GetMesh()->SetAnimInstanceClass(UZombieAnimInstance::StaticClass());
 
 	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 
@@ -193,6 +191,7 @@ void AZombieEscapeEnemyBase::StartAttack(AActor* Target)
 	}
 
 	bAttacking = true;
+	AttackStartTime = GetWorld()->GetTimeSeconds();
 	const FVector ToTarget = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	if (!ToTarget.IsNearlyZero())
 	{
@@ -207,6 +206,11 @@ void AZombieEscapeEnemyBase::StartAttack(AActor* Target)
 	GetWorldTimerManager().SetTimer(AttackTimer,
 		FTimerDelegate::CreateUObject(this, &AZombieEscapeEnemyBase::FinishAttack, TWeakObjectPtr<AActor>(Target)),
 		AttackWindup, false);
+}
+
+float AZombieEscapeEnemyBase::GetTimeSinceAttackStart() const
+{
+	return AttackStartTime < 0.0 ? -1.f : float(GetWorld()->GetTimeSeconds() - AttackStartTime);
 }
 
 void AZombieEscapeEnemyBase::FinishAttack(TWeakObjectPtr<AActor> Target)

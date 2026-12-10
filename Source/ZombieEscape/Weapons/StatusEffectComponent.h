@@ -52,6 +52,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Effect")
 	float GetRemainingTime() const { return FMath::Max(0.f, Duration - Elapsed); }
 
+	/**
+	 * Colours the target while it suffers a coloured effect (poison green, burn red) by writing the effect's
+	 * custom stencil on all its meshes; the toon post-process tints those pixels. Called on apply and removal.
+	 */
+	static void RefreshStatusTint(AActor* Target);
+
+	/** Custom stencil value that tints the victim (0 = no tint). */
+	virtual int32 GetStatusTintStencil() const { return 0; }
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -92,6 +101,10 @@ class ZOMBIEESCAPE_API UBurnStatusEffect : public UStatusEffectComponent
 {
 	GENERATED_BODY()
 
+public:
+	/** Red tint (stencil 2 in M_PP_Toon). */
+	virtual int32 GetStatusTintStencil() const override { return 2; }
+
 protected:
 	virtual void OnEffectTick(float Interval) override;
 };
@@ -101,6 +114,10 @@ UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent, DisplayName =
 class ZOMBIEESCAPE_API UPoisonStatusEffect : public UStatusEffectComponent
 {
 	GENERATED_BODY()
+
+public:
+	/** Green tint (stencil 1 in M_PP_Toon). */
+	virtual int32 GetStatusTintStencil() const override { return 1; }
 
 protected:
 	virtual void OnEffectApplied() override;
