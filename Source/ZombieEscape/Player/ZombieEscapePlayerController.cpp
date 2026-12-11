@@ -3,6 +3,8 @@
 #include "Player/ZombieEscapePlayerController.h"
 
 #include "UnrealClient.h"
+#include "Player/PlayerAnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Weapons/WeaponBase.h"
 #include "Weapons/WeaponInventoryComponent.h"
 #include "Weapons/WeaponData.h"
@@ -368,11 +370,42 @@ void AZombieEscapePlayerController::DebugLogWeapon(float Delay)
 		const FTransform T = Weapon->GetActorTransform();
 		const FVector Facing = PlayerCharacter->GetActorForwardVector();
 		auto Angle = [&Facing](const FVector& Axis) { return FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Axis.GetSafeNormal(), Facing))); };
+		UE_LOG(LogZombieEscape, Warning, TEXT("[WPN] relative rot %s loc %s"), *Weapon->GetRootComponent()->GetRelativeRotation().ToString(),
+			*Weapon->GetRootComponent()->GetRelativeLocation().ToString());
 		UE_LOG(LogZombieEscape, Warning, TEXT("[WPN] facing %s | X %s (%.1f deg) | Y %s (%.1f deg) | Z %s (%.1f deg)"), *Facing.ToString(),
 			*T.GetUnitAxis(EAxis::X).ToString(), Angle(T.GetUnitAxis(EAxis::X)),
 			*T.GetUnitAxis(EAxis::Y).ToString(), Angle(T.GetUnitAxis(EAxis::Y)),
 			*T.GetUnitAxis(EAxis::Z).ToString(), Angle(T.GetUnitAxis(EAxis::Z)));
 	}), FMath::Max(0.01f, Delay), false);
+}
+
+void AZombieEscapePlayerController::DebugCloseCamera(float Length, float Pitch, float Yaw)
+{
+	if (AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn()))
+	{
+		PlayerCharacter->DebugSetCloseCamera(Length, FRotator(Pitch, Yaw, 0.f));
+	}
+}
+
+void AZombieEscapePlayerController::DebugWeaponOffset(float Pitch, float Yaw, float Roll, float X, float Y, float Z)
+{
+	const AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn());
+	if (AWeaponBase* Weapon = PlayerCharacter ? PlayerCharacter->GetWeaponInventory()->GetActiveWeapon() : nullptr)
+	{
+		Weapon->SetActorRelativeLocation(FVector(X, Y, Z));
+		Weapon->SetActorRelativeRotation(FRotator(Pitch, Yaw, Roll));
+		UE_LOG(LogZombieEscape, Warning, TEXT("[WPN] offset %s %s"), *FRotator(Pitch, Yaw, Roll).ToString(), *FVector(X, Y, Z).ToString());
+	}
+}
+
+void AZombieEscapePlayerController::DebugGrip(float AxisX, float AxisY, float AxisZ, float Angle1, float Angle2, float Angle3)
+{
+	const AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn());
+	if (UPlayerAnimInstance* Anim = PlayerCharacter ? Cast<UPlayerAnimInstance>(PlayerCharacter->GetMesh()->GetAnimInstance()) : nullptr)
+	{
+		Anim->GripCurlAxis = FVector(AxisX, AxisY, AxisZ);
+		Anim->GripFingerAngles = { Angle1, Angle2, Angle3, Angle1, Angle2, Angle3 };
+	}
 }
 
 void AZombieEscapePlayerController::DungeonSeed(int32 Seed)

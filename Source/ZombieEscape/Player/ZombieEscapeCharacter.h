@@ -83,6 +83,9 @@ public:
 	/** Debug: aims (and so fires) as if the aim stick were held at Input (screen space; zero releases it). */
 	void DebugSetAimInput(const FVector2D& Input) { AimInput = Input; }
 
+	/** Debug: camera Length cm from the character's chest at Rotation (Length <= 0 restores the game camera). */
+	void DebugSetCloseCamera(float Length, const FRotator& Rotation);
+
 	UFUNCTION(BlueprintPure, Category = "Health")
 	bool IsDead() const;
 
@@ -269,4 +272,6 @@ private:
 	int32 Coins = 0;
 	int32 Keys = 0;
 	int32 Dynamite = 0;
+
+	bool bDebugCloseCamera = false;
 };

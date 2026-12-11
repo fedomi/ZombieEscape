@@ -99,6 +99,12 @@ void UPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	FMeleeSwingCurves::Evaluate(GetMeleeSwingTime(), SwingWindupTime, SwingStrikeTime, SwingRecoverTime, SwingArmPitch,
 		SwingArmYawRight, SwingArmYawLeft, SwingSpineYaw, CurrentSwingArmPitch, CurrentSwingArmYaw, CurrentSwingSpineYaw);
 
+	{
+		const AZombieEscapeCharacter* Holder = Cast<AZombieEscapeCharacter>(TryGetPawnOwner());
+		const UWeaponInventoryComponent* HeldInventory = Holder ? Holder->GetWeaponInventory() : nullptr;
+		bHoldingWeapon = HeldInventory != nullptr && HeldInventory->GetActiveWeapon() != nullptr;
+	}
+
 	const APawn* Pawn = TryGetPawnOwner();
 	if (Pawn == nullptr)
 	{
@@ -180,6 +186,13 @@ void FPlayerAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float De
 	SwingArmPitch = Instance->CurrentSwingArmPitch;
 	SwingArmYaw = Instance->CurrentSwingArmYaw;
 	SwingSpineYaw = Instance->CurrentSwingSpineYaw;
+	bGrip = Instance->bHoldingWeapon;
+	GripFingerBones = Instance->GripFingerBones;
+	GripFingerAngles = Instance->GripFingerAngles;
+	GripCurlAxis = Instance->GripCurlAxis;
+	GripThumbBone = Instance->GripThumbBone;
+	GripThumbAngle = Instance->GripThumbAngle;
+	GripThumbAxis = Instance->GripThumbAxis;
 	bForwardUsesBaseLocomotion = Instance->bForwardUsesBaseLocomotion;
 	BaseLeftFootPlant = Instance->BaseLeftFootPlant;
 	JogLeftFootPlant = Instance->JogLeftFootPlant;
@@ -244,6 +257,7 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	{
 		ApplyArmLayer(Output);
 		ApplySwingLayer(Output);
+		ApplyGripLayer(Output);
 		return true;
 	}
 
@@ -272,7 +286,38 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 
 	ApplyArmLayer(Output);
 	ApplySwingLayer(Output);
+	ApplyGripLayer(Output);
 	return true;
+}
+
+void FPlayerAnimInstanceProxy::ApplyGripLayer(FPoseContext& Output)
+{
+	if (!bGrip)
+	{
+		return;
+	}
+	// Local curl on top of whatever the layers below did: the fingers close around the grip.
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	auto Curl = [&](const FName& Name, const FVector& Axis, float Degrees)
+	{
+		const int32 MeshIndex = Bones.GetPoseBoneIndexForBoneName(Name);
+		if (MeshIndex == INDEX_NONE || Axis.IsNearlyZero())
+		{
+			return;
+		}
+		const FCompactPoseBoneIndex Index = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+		if (Index.GetInt() == INDEX_NONE)
+		{
+			return;
+		}
+		FTransform& Bone = Output.Pose[Index];
+		Bone.SetRotation((Bone.GetRotation() * FQuat(Axis.GetSafeNormal(), FMath::DegreesToRadians(Degrees))).GetNormalized());
+	};
+	for (int32 Index = 0; Index < GripFingerBones.Num(); ++Index)
+	{
+		Curl(GripFingerBones[Index], GripCurlAxis, GripFingerAngles.IsValidIndex(Index) ? GripFingerAngles[Index] : 0.f);
+	}
+	Curl(GripThumbBone, GripThumbAxis, GripThumbAngle);
 }
 
 void FPlayerAnimInstanceProxy::ApplySwingLayer(FPoseContext& Output)

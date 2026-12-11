@@ -488,8 +488,24 @@ void AZombieEscapeCharacter::Tick(float DeltaSeconds)
 	UpdateFiring();
 }
 
+void AZombieEscapeCharacter::DebugSetCloseCamera(float Length, const FRotator& Rotation)
+{
+	bDebugCloseCamera = Length > 0.f;
+	if (bDebugCloseCamera)
+	{
+		CameraBoom->TargetArmLength = Length;
+		CameraBoom->SetRelativeRotation(Rotation);
+		CameraBoom->TargetOffset = FVector::ZeroVector;
+	}
+}
+
 void AZombieEscapeCharacter::UpdateCamera(float DeltaSeconds)
 {
+	if (bDebugCloseCamera)
+	{
+		CameraBoom->SetWorldLocation(GetActorLocation() + FVector(0.f, 0.f, 40.f));
+		return;
+	}
 	const ADungeonGenerator* Generator = DungeonGenerator.Get();
 	if (!bFrameCurrentRoom || Generator == nullptr)
 	{

@@ -77,6 +77,18 @@ public:
 	UFUNCTION(Exec)
 	void DebugLogWeapon(float Delay);
 
+	/** Debug: close-up camera Length cm from the player at Pitch / Yaw (world); 0 restores the game camera. */
+	UFUNCTION(Exec)
+	void DebugCloseCamera(float Length, float Pitch, float Yaw);
+
+	/** Debug: places the held weapon at this rotation / location relative to the hand socket (tunes HandAttachOffset). */
+	UFUNCTION(Exec)
+	void DebugWeaponOffset(float Pitch, float Yaw, float Roll, float X, float Y, float Z);
+
+	/** Debug: right-hand finger curl axis (local) and angles for the three joints of each finger. */
+	UFUNCTION(Exec)
+	void DebugGrip(float AxisX, float AxisY, float AxisZ, float Angle1, float Angle2, float Angle3);
+
 	/**
 	 * Development tool (not in Shipping): renders the HUD icons from the 3D POLYGON Icons pack, one per second,
 	 * into SourceArt/UI/Icons/<Name>.rgba (float RGBA, alpha 1 = opaque). Tools/Textures/finish_ui_icons.py makes

@@ -66,6 +66,7 @@ private:
 	void RefreshMasks(const FBoneContainer& Bones);
 	void ApplyArmLayer(FPoseContext& Output);
 	void ApplySwingLayer(FPoseContext& Output);
+	void ApplyGripLayer(FPoseContext& Output);
 
 	/** Per compact bone: whether it is one of RootNames or below one of them. */
 	static void BuildChainMask(const FBoneContainer& Bones, const TArray<FName>& RootNames, TArray<bool>& OutMask);
@@ -85,6 +86,13 @@ private:
 	float SwingArmPitch = 0.f;
 	float SwingArmYaw = 0.f;
 	float SwingSpineYaw = 0.f;
+	TArray<FName> GripFingerBones;
+	TArray<float> GripFingerAngles;
+	FName GripThumbBone;
+	float GripThumbAngle = 0.f;
+	FVector GripCurlAxis = FVector::ZeroVector;
+	FVector GripThumbAxis = FVector::ZeroVector;
+	bool bGrip = false;
 	bool bForwardUsesBaseLocomotion = true;
 	float BaseLeftFootPlant = 0.93f;
 	float JogLeftFootPlant = 0.f;
@@ -216,6 +224,31 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
 	float SwingSpineYaw = 25.f;
 
+	// --- Grip: the right hand closes into a fist around the held weapon's grip ---
+
+	/** Right-hand finger bones curled while a weapon is held, in chain order (each chain: _01, _02, _03). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Grip")
+	TArray<FName> GripFingerBones = { TEXT("index_01_r"), TEXT("index_02_r"), TEXT("index_03_r"),
+		TEXT("middle_01_r"), TEXT("middle_02_r"), TEXT("middle_03_r") };
+
+	/** Curl of each bone of GripFingerBones (degrees about GripCurlAxis in the bone's local space). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Grip")
+	TArray<float> GripFingerAngles = { 70.f, 80.f, 50.f, 70.f, 80.f, 50.f };
+
+	/** Local axis the finger joints bend around (-Z closes the hand on the UE4 mannequin rig; checked in game). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Grip")
+	FVector GripCurlAxis = FVector(0.f, 0.f, -1.f);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Grip")
+	FName GripThumbBone = TEXT("thumb_02_r");
+
+	/** The thumb stays along the grip by default (0). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Grip")
+	float GripThumbAngle = 0.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Grip")
+	FVector GripThumbAxis = FVector(0.f, 0.f, 1.f);
+
 protected:
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
@@ -231,6 +264,7 @@ private:
 	float CurrentSwingArmPitch = 0.f;
 	float CurrentSwingArmYaw = 0.f;
 	float CurrentSwingSpineYaw = 0.f;
+	bool bHoldingWeapon = false;
 
 	float Speed = 0.f;
 	float Direction = 0.f;
