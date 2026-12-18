@@ -68,12 +68,11 @@ protected:
 	FName FallbackHandSocketName = TEXT("hand_r");
 
 	/**
-	 * Weapon placement relative to the hand socket. The weapon meshes were fitted to the Explorer pack's own rig;
-	 * on the UE4 mannequin rig the player now uses, hand_r has other axes, so this turns them back (computed from
-	 * both rigs' reference poses: same grip, barrel along the fingers).
+	 * Extra weapon placement relative to the hand socket. Identity by default: Synty's SOC_hand_r on the mannequin
+	 * skeleton already puts the weapons' grip pivot in the palm with the barrel along the fingers (checked in game).
 	 */
 	UPROPERTY(EditDefaultsOnly, Category = "Inventory")
-	FTransform HandAttachOffset = FTransform(FRotator(13.94f, -178.28f, -179.97f), FVector(-7.689f, -0.114f, 0.907f));
+	FTransform HandAttachOffset = FTransform::Identity;
 
 private:
 	void EquipSlot(int32 SlotIndex);

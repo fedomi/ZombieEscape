@@ -231,7 +231,7 @@ public:
 	TArray<FName> GripFingerBones = { TEXT("index_01_r"), TEXT("index_02_r"), TEXT("index_03_r"),
 		TEXT("middle_01_r"), TEXT("middle_02_r"), TEXT("middle_03_r") };
 
-	/** Curl of each bone of GripFingerBones (degrees about GripCurlAxis in the bone's local space). */
+	/** Curl of each bone of GripFingerBones (degrees about GripCurlAxis in the bone's local space). Fades out with the raised arm, whose aim pose has its own grip. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Grip")
 	TArray<float> GripFingerAngles = { 70.f, 80.f, 50.f, 70.f, 80.f, 50.f };
 

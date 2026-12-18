@@ -12,10 +12,6 @@ UWeaponInventoryComponent::UWeaponInventoryComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 	Slots.SetNum(NumSlots);
-
-	// The reference-pose correction (see HandAttachOffset) left the guns rolled ~168 deg about the barrel (upside
-	// down) in the aiming pose: measured in game with DebugLogWeapon, roll them back so the grip points down.
-	HandAttachOffset.SetRotation(HandAttachOffset.GetRotation() * FQuat(FVector::YAxisVector, FMath::DegreesToRadians(167.58f)));
 }
 
 AWeaponBase* UWeaponInventoryComponent::AddWeapon(UWeaponData* WeaponData, int32 Ammo)

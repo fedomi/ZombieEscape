@@ -292,7 +292,10 @@ bool FPlayerAnimInstanceProxy::Evaluate(FPoseContext& Output)
 
 void FPlayerAnimInstanceProxy::ApplyGripLayer(FPoseContext& Output)
 {
-	if (!bGrip)
+	// The raised aim pose brings its own pistol grip: curling on top of it folds the fingers back over the
+	// knuckles, so the curl fades out as the arm rises.
+	const float GripWeight = bGrip ? 1.f - FMath::Clamp(ArmWeight, 0.f, 1.f) : 0.f;
+	if (GripWeight <= 0.f)
 	{
 		return;
 	}
@@ -311,7 +314,7 @@ void FPlayerAnimInstanceProxy::ApplyGripLayer(FPoseContext& Output)
 			return;
 		}
 		FTransform& Bone = Output.Pose[Index];
-		Bone.SetRotation((Bone.GetRotation() * FQuat(Axis.GetSafeNormal(), FMath::DegreesToRadians(Degrees))).GetNormalized());
+		Bone.SetRotation((Bone.GetRotation() * FQuat(Axis.GetSafeNormal(), FMath::DegreesToRadians(Degrees * GripWeight))).GetNormalized());
 	};
 	for (int32 Index = 0; Index < GripFingerBones.Num(); ++Index)
 	{
