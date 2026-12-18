@@ -69,6 +69,10 @@ public:
 	UFUNCTION(Exec)
 	void DebugAim(float X, float Y);
 
+	/** Debug: walks back and forth (one second each way) along screen direction X, Y (0 0 stops). */
+	UFUNCTION(Exec)
+	void DebugMove(float X, float Y);
+
 	/** Debug: gives the weapon /Game/Weapons/Data/DA_Weapon_<Name> (Pistol, Shotgun, Bat, Flamethrower, ToxicRifle). */
 	UFUNCTION(Exec)
 	void DebugGiveWeapon(const FString& Name);

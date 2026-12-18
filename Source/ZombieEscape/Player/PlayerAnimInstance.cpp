@@ -181,6 +181,10 @@ void FPlayerAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float De
 	}
 	ArmRaisedPose = Instance->ArmRaisedPose;
 	ArmWeight = Instance->ArmWeight;
+	AimUpperArmBone = Instance->AimUpperArmBone;
+	AimHandBone = Instance->AimHandBone;
+	AimHandBarrelAxis = Instance->AimHandBarrelAxis;
+	AimForwardAxis = Instance->AimForwardAxis;
 	SwingArmBone = Instance->SwingArmBone;
 	SwingSpineBone = Instance->SwingSpineBone;
 	SwingArmPitch = Instance->CurrentSwingArmPitch;
@@ -396,6 +400,68 @@ void FPlayerAnimInstanceProxy::ApplyArmLayer(FPoseContext& Output)
 			Output.Pose[Index].Blend(Output.Pose[Index], Arm.Pose[Index], ArmWeight);
 		}
 	}
+
+	AlignAimArm(Output);
+}
+
+void FPlayerAnimInstanceProxy::AlignAimArm(FPoseContext& Output)
+{
+	// The aim pose comes from a bladed stance (torso turned, elbow bent, hand in front of the chest). On the
+	// square torso of the locomotion the forearm then crosses inwards and, seen from the top-down camera, the
+	// wrist looks broken. Stretch the arm straight ahead, bone by bone, then turn the hand so the barrel follows.
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	auto FindBone = [&Bones](const FName& Name)
+	{
+		const int32 MeshIndex = Bones.GetPoseBoneIndexForBoneName(Name);
+		return MeshIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+	};
+	const FCompactPoseBoneIndex Hand = FindBone(AimHandBone);
+	const FCompactPoseBoneIndex UpperArm = FindBone(AimUpperArmBone);
+	if (Hand.GetInt() == INDEX_NONE || UpperArm.GetInt() == INDEX_NONE || AimForwardAxis.IsNearlyZero() || AimHandBarrelAxis.IsNearlyZero())
+	{
+		return;
+	}
+
+	// Upper arm down to the hand's parent, in that order (each one carries the rest of the chain).
+	TArray<FCompactPoseBoneIndex, TInlineAllocator<4>> Chain;
+	for (FCompactPoseBoneIndex Bone = Bones.GetParentBoneIndex(Hand); Bone.GetInt() != INDEX_NONE; Bone = Bones.GetParentBoneIndex(Bone))
+	{
+		Chain.Insert(Bone, 0);
+		if (Bone == UpperArm)
+		{
+			break;
+		}
+	}
+	if (Chain.Num() == 0 || Chain[0] != UpperArm)
+	{
+		return;
+	}
+	Chain.Add(Hand);
+
+	const FVector Forward = AimForwardAxis.GetSafeNormal();
+	auto Turn = [&](const FCompactPoseBoneIndex Bone, const FVector& CurrentDirection)
+	{
+		FCSPose<FCompactPose> PoseCS;
+		PoseCS.InitPose(Output.Pose);
+		const FCompactPoseBoneIndex Parent = Bones.GetParentBoneIndex(Bone);
+		const FQuat ParentRotation = Parent.GetInt() != INDEX_NONE ? PoseCS.GetComponentSpaceTransform(Parent).GetRotation() : FQuat::Identity;
+		const FQuat Delta = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(CurrentDirection, Forward), ArmWeight);
+		Output.Pose[Bone].SetRotation((ParentRotation.Inverse() * Delta * PoseCS.GetComponentSpaceTransform(Bone).GetRotation()).GetNormalized());
+	};
+	for (int32 Index = 0; Index + 1 < Chain.Num(); ++Index)
+	{
+		FCSPose<FCompactPose> PoseCS;
+		PoseCS.InitPose(Output.Pose);
+		const FVector BoneDirection = PoseCS.GetComponentSpaceTransform(Chain[Index + 1]).GetLocation()
+			- PoseCS.GetComponentSpaceTransform(Chain[Index]).GetLocation();
+		if (!BoneDirection.IsNearlyZero())
+		{
+			Turn(Chain[Index], BoneDirection.GetSafeNormal());
+		}
+	}
+	FCSPose<FCompactPose> PoseCS;
+	PoseCS.InitPose(Output.Pose);
+	Turn(Hand, PoseCS.GetComponentSpaceTransform(Hand).GetRotation().RotateVector(AimHandBarrelAxis.GetSafeNormal()));
 }
 
 void FPlayerAnimInstanceProxy::GetBaseSamples(FBaseSample& OutA, FBaseSample& OutB) const

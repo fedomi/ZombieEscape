@@ -485,6 +485,12 @@ void AZombieEscapeCharacter::Tick(float DeltaSeconds)
 	}
 
 	UpdateFacing(DeltaSeconds);
+	if (!DebugMoveInput.IsZero())
+	{
+		DebugMoveTime += DeltaSeconds;
+		const float Sign = (FMath::FloorToInt(DebugMoveTime) % 2 == 0) ? 1.f : -1.f;
+		AddMovementInput(ScreenInputToWorld(DebugMoveInput * Sign));
+	}
 	UpdateFiring();
 }
 

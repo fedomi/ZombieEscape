@@ -30,7 +30,8 @@ struct ZOMBIEESCAPE_API FMeleeSwingCurves
  *               run's legs; the jogs fade in towards the sides and the back. Their cycle follows the
  *               base cycle (left foot plants aligned) so the feet stay in step while blending.
  *   Arm layer:  while firing a one-handed weapon, the weapon arm takes the raised aim pose. Its root
- *               bone is oriented in component space, so the arm points forward whatever the torso does.
+ *               bone is oriented in component space, so the arm points forward whatever the torso does;
+ *               then the arm is stretched straight ahead and the hand turned so the barrel follows it.
  */
 USTRUCT()
 struct FPlayerAnimInstanceProxy : public FAnimInstanceProxy
@@ -65,6 +66,8 @@ private:
 	void SampleAt(const UAnimSequence* Animation, float NormalizedTime, FPoseContext& OutPose) const;
 	void RefreshMasks(const FBoneContainer& Bones);
 	void ApplyArmLayer(FPoseContext& Output);
+	/** Points the raised arm and the weapon straight ahead, whatever the torso of the pose below does. */
+	void AlignAimArm(FPoseContext& Output);
 	void ApplySwingLayer(FPoseContext& Output);
 	void ApplyGripLayer(FPoseContext& Output);
 
@@ -80,6 +83,10 @@ private:
 	TArray<FName> LegRootBones;
 	TObjectPtr<const UAnimSequence> ArmRaisedPose;
 	FName ArmRootBone;
+	FName AimUpperArmBone;
+	FName AimHandBone;
+	FVector AimHandBarrelAxis = FVector(-1.f, 0.f, 0.f);
+	FVector AimForwardAxis = FVector(0.f, 1.f, 0.f);
 	float ArmWeight = 0.f;
 	FName SwingArmBone;
 	FName SwingSpineBone;
@@ -183,6 +190,22 @@ public:
 	/** First bone of the weapon arm (the weapon hangs from the right hand). */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm")
 	FName ArmRootBone = TEXT("clavicle_r");
+
+	/** First bone of the arm stretched straight ahead (down to AimHandBone) while the arm is raised. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm")
+	FName AimUpperArmBone = TEXT("upperarm_r");
+
+	/** Hand turned so that the weapon points straight ahead (the weapon hangs from its socket). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm")
+	FName AimHandBone = TEXT("hand_r");
+
+	/** Weapon barrel in AimHandBone's local space (towards the fingertips on the UE4 mannequin's right hand). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm")
+	FVector AimHandBarrelAxis = FVector(-1.f, 0.f, 0.f);
+
+	/** Straight ahead in mesh component space (the mannequin faces +Y). */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm")
+	FVector AimForwardAxis = FVector(0.f, 1.f, 0.f);
 
 	/** Seconds to raise or lower the arm. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm", meta = (ClampMin = "0"))

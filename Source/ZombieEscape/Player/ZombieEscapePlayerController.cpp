@@ -338,6 +338,14 @@ void AZombieEscapePlayerController::DebugStatus(const FString& Effect)
 	}
 }
 
+void AZombieEscapePlayerController::DebugMove(float X, float Y)
+{
+	if (AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn()))
+	{
+		PlayerCharacter->DebugSetMoveInput(FVector2D(X, Y));
+	}
+}
+
 void AZombieEscapePlayerController::DebugAim(float X, float Y)
 {
 	if (AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn()))

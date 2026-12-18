@@ -83,6 +83,9 @@ public:
 	/** Debug: aims (and so fires) as if the aim stick were held at Input (screen space; zero releases it). */
 	void DebugSetAimInput(const FVector2D& Input) { AimInput = Input; }
 
+	/** Debug: walks towards screen direction Input, turning back every second (zero stops). */
+	void DebugSetMoveInput(const FVector2D& Input) { DebugMoveInput = Input; DebugMoveTime = 0.f; }
+
 	/** Debug: camera Length cm from the character's chest at Rotation (Length <= 0 restores the game camera). */
 	void DebugSetCloseCamera(float Length, const FRotator& Rotation);
 
@@ -274,4 +277,6 @@ private:
 	int32 Dynamite = 0;
 
 	bool bDebugCloseCamera = false;
+	FVector2D DebugMoveInput = FVector2D::ZeroVector;
+	float DebugMoveTime = 0.f;
 };
