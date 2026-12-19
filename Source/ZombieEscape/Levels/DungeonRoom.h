@@ -133,7 +133,7 @@ protected:
 	float LevelFloorDesaturation = 0.2f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0"))
-	float LevelFloorBrightness = 0.75f;
+	float LevelFloorBrightness = 1.05f;
 
 	/**
 	 * Put on the theme's walls and door arches and tinted with the level colour through its "Color" parameter
@@ -141,6 +141,30 @@ protected:
 	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor")
 	TObjectPtr<UMaterialInterface> WallTintMaterial;
+
+	/**
+	 * Diorama wall material (STYLE.md: clay-like stone with moss on top, darker at the base and the camera occlusion
+	 * dither). Replaces WallTintMaterial when it exists. Made by Tools/Python/setup_diorama_style.py; soft so the
+	 * script can rebuild it.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor")
+	TSoftObjectPtr<UMaterialInterface> DioramaWallMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Art/Materials/M_Diorama_Wall.M_Diorama_Wall")));
+
+	/** Diorama floor material (flagstones with soft clay specular). Replaces FloorMaterial when it exists. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Geometry")
+	TSoftObjectPtr<UMaterialInterface> DioramaFloorMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Art/Materials/M_Diorama_Floor.M_Diorama_Floor")));
+
+	/** Diorama wall "LevelTint": how much the level colour tints the warm limestone of the walls (0 = plain stone). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0", ClampMax = "1"))
+	float LevelWallStoneTint = 0.3f;
+
+	/** Shaded stone (STYLE.md #7D8597) that combat-room floors mix with the level colour. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor")
+	FLinearColor FloorStoneColor = FLinearColor(0.205f, 0.231f, 0.308f);
+
+	/** How much of the level colour goes into combat-room floors (0 = plain stone, 1 = level colour). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0", ClampMax = "1"))
+	float LevelFloorTint = 0.45f;
 
 	/** WallTintMaterial "TintAmount": 0 = original palette, 1 = palette greys fully in the level colour. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|LevelColor", meta = (ClampMin = "0", ClampMax = "1"))

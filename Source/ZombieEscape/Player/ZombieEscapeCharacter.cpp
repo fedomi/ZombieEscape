@@ -19,6 +19,8 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/GameFeedback.h"
 #include "Engine/StaticMesh.h"
@@ -110,23 +112,18 @@ AZombieEscapeCharacter::AZombieEscapeCharacter()
 	CameraBoom->SetUsingAbsoluteRotation(true);
 	// Absolute location too: UpdateCamera places it over the current room.
 	CameraBoom->SetUsingAbsoluteLocation(true);
-	// 55 deg pitch, camera ~17.5 m above the character (arm length = height / sin(55)): the whole room and its
-	// north doorway fit in view.
-	CameraBoom->SetRelativeRotation(FRotator(-55.f, 0.f, 0.f));
-	CameraBoom->TargetArmLength = 2136.75f;
-	// The tilted camera sees ~6 m behind the player and ~9.5 m ahead: shift the framing 1.75 m south
-	// (world space, so it doesn't turn with the character) to balance it to ~7.7 m each way.
-	CameraBoom->TargetOffset = FVector(-175.f, 0.f, 0.f);
+	// Pitch, yaw, arm length, framing offset, lens and lag come from the Camera|Style properties (ApplyCameraStyle).
+	CameraBoom->SetRelativeRotation(FRotator(CameraPitch, CameraYaw, 0.f));
+	CameraBoom->TargetArmLength = CameraArmLength;
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bInheritPitch = false;
 	CameraBoom->bInheritYaw = false;
 	CameraBoom->bInheritRoll = false;
-	CameraBoom->bEnableCameraLag = false;
 
 	TopDownCameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
 	TopDownCameraComponent->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	TopDownCameraComponent->bUsePawnControlRotation = false;
-	TopDownCameraComponent->SetFieldOfView(60.f);
+	TopDownCameraComponent->SetFieldOfView(CameraFieldOfView);
 
 	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 	HealthComponent->SetInvulnerabilityAfterHit(0.5f);
@@ -157,6 +154,10 @@ AZombieEscapeCharacter::AZombieEscapeCharacter()
 	ReloadAction = ReloadActionAsset.Object;
 
 	DynamiteClass = ADynamite::StaticClass();
+
+	// Created by Tools/Python/setup_diorama_style.py.
+	static ConstructorHelpers::FObjectFinder<UMaterialParameterCollection> WorldInteractionAsset(TEXT("/Game/Art/Materials/MPC_WorldInteraction.MPC_WorldInteraction"));
+	WorldInteractionCollection = WorldInteractionAsset.Object;
 }
 
 void AZombieEscapeCharacter::BeginPlay()
@@ -177,6 +178,7 @@ void AZombieEscapeCharacter::BeginPlay()
 
 	HealthComponent->OnDeath.AddDynamic(this, &AZombieEscapeCharacter::HandleDeath);
 	HealthComponent->OnHealthChanged.AddDynamic(this, &AZombieEscapeCharacter::HandleHealthChanged);
+	ApplyCameraStyle();
 	CameraFeedback->SetSpringArm(CameraBoom);
 
 	for (TActorIterator<ADungeonGenerator> It(GetWorld()); It; ++It)
@@ -304,9 +306,9 @@ void AZombieEscapeCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 FVector AZombieEscapeCharacter::ScreenInputToWorld(const FVector2D& Input) const
 {
 	// Camera yaw is fixed, so screen up/right map to the boom's forward/right on the ground plane.
-	const FRotator CameraYaw(0.f, CameraBoom->GetComponentRotation().Yaw, 0.f);
-	const FVector Forward = FRotationMatrix(CameraYaw).GetUnitAxis(EAxis::X);
-	const FVector Right = FRotationMatrix(CameraYaw).GetUnitAxis(EAxis::Y);
+	const FRotator BoomYaw(0.f, CameraBoom->GetComponentRotation().Yaw, 0.f);
+	const FVector Forward = FRotationMatrix(BoomYaw).GetUnitAxis(EAxis::X);
+	const FVector Right = FRotationMatrix(BoomYaw).GetUnitAxis(EAxis::Y);
 	return Forward * Input.Y + Right * Input.X;
 }
 
@@ -478,6 +480,7 @@ void AZombieEscapeCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	UpdateCamera(DeltaSeconds);
+	UpdateCameraStyle();
 
 	if (IsDead())
 	{
@@ -541,6 +544,37 @@ void AZombieEscapeCharacter::UpdateCamera(float DeltaSeconds)
 	CameraMoveElapsed += DeltaSeconds;
 	const float Alpha = RoomCameraMoveTime > 0.f ? FMath::Clamp(CameraMoveElapsed / RoomCameraMoveTime, 0.f, 1.f) : 1.f;
 	CameraBoom->SetWorldLocation(FMath::InterpEaseOut(CameraMoveStart, CameraMoveTarget, Alpha, 2.f));
+}
+
+void AZombieEscapeCharacter::ApplyCameraStyle()
+{
+	CameraBoom->SetRelativeRotation(FRotator(CameraPitch, CameraYaw, 0.f));
+	CameraBoom->TargetArmLength = CameraArmLength;
+	// World-space shift towards the camera along the ground, whatever the yaw.
+	const FVector GroundForward = FRotator(0.f, CameraYaw, 0.f).Vector();
+	CameraBoom->TargetOffset = -GroundForward * CameraFramingOffset;
+	CameraBoom->bEnableCameraLag = CameraLagSpeed > 0.f;
+	CameraBoom->CameraLagSpeed = CameraLagSpeed;
+	TopDownCameraComponent->SetFieldOfView(CameraFieldOfView);
+
+	FPostProcessSettings& Settings = TopDownCameraComponent->PostProcessSettings;
+	Settings.bOverride_DepthOfFieldFstop = true;
+	Settings.DepthOfFieldFstop = DepthOfFieldFstop;
+	Settings.bOverride_DepthOfFieldSensorWidth = true;
+	Settings.DepthOfFieldSensorWidth = DepthOfFieldSensorWidth;
+	Settings.bOverride_DepthOfFieldFocalDistance = true;
+	Settings.DepthOfFieldFocalDistance = CameraArmLength;
+}
+
+void AZombieEscapeCharacter::UpdateCameraStyle()
+{
+	const FVector PlayerLocation = GetActorLocation();
+	TopDownCameraComponent->PostProcessSettings.DepthOfFieldFocalDistance =
+		FVector::Distance(TopDownCameraComponent->GetComponentLocation(), PlayerLocation);
+	if (WorldInteractionCollection != nullptr)
+	{
+		UKismetMaterialLibrary::SetVectorParameterValue(this, WorldInteractionCollection, TEXT("PlayerWorldPosition"), FLinearColor(PlayerLocation));
+	}
 }
 
 void AZombieEscapeCharacter::UpdateFacing(float DeltaSeconds)

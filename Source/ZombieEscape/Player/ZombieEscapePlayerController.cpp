@@ -354,6 +354,14 @@ void AZombieEscapePlayerController::DebugAim(float X, float Y)
 	}
 }
 
+void AZombieEscapePlayerController::DebugOffset(float X, float Y)
+{
+	if (APawn* PlayerPawn = GetPawn())
+	{
+		PlayerPawn->SetActorLocation(PlayerPawn->GetActorLocation() + FVector(X, Y, 0.f));
+	}
+}
+
 void AZombieEscapePlayerController::DebugGiveWeapon(const FString& Name)
 {
 	AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn());

@@ -43,6 +43,7 @@ Si una tarea toca lógica pura (generación de mazmorras, cálculos de estadíst
 
 ## Convenciones
 
+- Todas las decisiones visuales se tomarán bajo los criterios definidos en `STYLE.md` 
 - Código, nombres y comentarios en inglés; documentación (`TASKS.md`, `Docs/`) en español.
 - Estilo de código de Epic: prefijos `A`/`U`/`F`/`E`, `UPROPERTY`/`UFUNCTION` con `Category`.
 - Valores de diseño ajustables como `UPROPERTY(EditDefaultsOnly)` o en Data Assets, nunca números mágicos en el código.

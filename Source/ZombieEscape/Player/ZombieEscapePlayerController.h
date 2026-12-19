@@ -73,6 +73,10 @@ public:
 	UFUNCTION(Exec)
 	void DebugMove(float X, float Y);
 
+	/** Debug: moves the player by X, Y cm (world), e.g. behind a near wall to check the camera occlusion dither. */
+	UFUNCTION(Exec)
+	void DebugOffset(float X, float Y);
+
 	/** Debug: gives the weapon /Game/Weapons/Data/DA_Weapon_<Name> (Pistol, Shotgun, Bat, Flamethrower, ToxicRifle). */
 	UFUNCTION(Exec)
 	void DebugGiveWeapon(const FString& Name);

@@ -2,8 +2,8 @@
 Last Descent - toon (cel) shading look for /Game/Levels/L_Dungeon.
 
 Builds a post-process material that flattens the lighting into a few bands and can make the surface colours
-pastel or more vivid, then sets the dungeon map up for it: no shadows, no Lumen GI/reflections, no AO or vignette, softer
-bloom, exposure still locked (see fix_dungeon_lighting.py). It also creates M_RoomFloor (flat colour with a "Color"
+pastel or more vivid, then sets the dungeon map up for it: no Lumen GI/reflections. ToonAmount (0 by default) blends the
+bands over the lit image; lights, AO, bloom and exposure belong to setup_diorama_style.py (STYLE.md). It also creates M_RoomFloor (flat colour with a "Color"
 parameter, tinted by ADungeonRoom) and gives each room theme a vivid floor colour for its combat rooms.
 
 How the material works (HDR scene colour, before tonemapping):
@@ -32,7 +32,8 @@ INSTANCE_NAME = "MI_PP_Toon"
 
 # Default values of the material parameters.
 PARAMS = {
-    "Bands": 3.0,            # Flat lighting levels.
+    "ToonAmount": 0.0,       # 0 = plain lit image (diorama look, setup_diorama_style.py), 1 = full toon bands.
+    "Bands": 3.0,           # Flat lighting levels.
     "LightReference": 1.6,   # Scene light that counts as "fully lit" (sun 4 lux at EV100 0, plus sky).
     "ShadowFloor": 0.45,     # Brightness of the darkest band (soft, pastel shadows).
     "PastelAmount": 0.0,     # How much every colour is lifted towards white (pastel).
@@ -47,7 +48,7 @@ STATUS_TINTS = {
     "PoisonTint": (1, unreal.LinearColor(0.25, 1.0, 0.15, 1.0)),
     "BurnTint": (2, unreal.LinearColor(1.0, 0.18, 0.06, 1.0)),
 }
-BACKGROUND_COLOR = unreal.LinearColor(0.0, 0.0, 0.0, 1.0)
+BACKGROUND_COLOR = unreal.LinearColor(0.0091, 0.0123, 0.0203, 1.0)  # Dark slate #181D27 (STYLE.md).
 
 # Room floor: material tinted per room, and combat-room floor colour of each theme (linear colour).
 FLOOR_MATERIAL_PATH = "/Game/Art/Materials"
@@ -59,9 +60,6 @@ THEME_FLOOR_COLORS = {
     "DA_Theme_Graveyard": (0.11, 0.10, 0.13),  # Muted dusk violet.
     "DA_Theme_Dungeon": (0.15, 0.12, 0.09),    # Muted sandstone.
 }
-
-# Map post-process (inside the existing unbound volume).
-BLOOM_INTENSITY = 0.2
 
 eal = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
@@ -183,13 +181,19 @@ def build_material():
     stencil_tex = g.node(unreal.MaterialExpressionSceneTexture, 500, scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_STENCIL)
     stencil = g.node(unreal.MaterialExpressionComponentMask, 700, r=True, g=False, b=False, a=False)
     g.link(stencil_tex, stencil, "", "Color")
-    toon_lum = g.luminance(toon, 900)
+    # Toon bands blended over the plain lit image (ToonAmount 0 keeps the diorama lighting).
+    toon_amount = g.param("ToonAmount", 900)
+    mixed = g.node(unreal.MaterialExpressionLinearInterpolate, 1000)
+    g.link(scene, mixed, "A")
+    g.link(toon, mixed, "B")
+    g.link(toon_amount, mixed, "Alpha")
+    toon_lum = g.luminance(mixed, 900)
     tint_amount = g.param("StatusTintAmount", 900)
     tint_brightness = g.param("StatusTintBrightness", 900)
     shaded = g.node(unreal.MaterialExpressionMultiply, 1100)
     g.link(toon_lum, shaded, "A")
     g.link(tint_brightness, shaded, "B")
-    status = toon
+    status = mixed
     for name, (value, color) in STATUS_TINTS.items():
         offset = g.node(unreal.MaterialExpressionSubtract, 1100, const_b=float(value))
         g.link(stencil, offset, "A")
@@ -292,9 +296,6 @@ def setup_map(instance):
     unreal.EditorLevelLibrary.load_level(MAP)
     volume = None
     for actor in unreal.EditorLevelLibrary.get_all_level_actors():
-        for light in actor.get_components_by_class(unreal.LightComponentBase):
-            light.set_editor_property("cast_shadows", False)
-            unreal.log_warning("[LD Toon] Shadows off: %s" % actor.get_actor_label())
         if volume is None and isinstance(actor, unreal.PostProcessVolume):
             volume = actor
     if volume is None:
@@ -304,9 +305,6 @@ def setup_map(instance):
     overrides = {
         "dynamic_global_illumination_method": unreal.DynamicGlobalIlluminationMethod.NONE,
         "reflection_method": unreal.ReflectionMethod.NONE,
-        "ambient_occlusion_intensity": 0.0,
-        "vignette_intensity": 0.0,
-        "bloom_intensity": BLOOM_INTENSITY,
     }
     for name, value in overrides.items():
         settings.set_editor_property("override_" + name, True)

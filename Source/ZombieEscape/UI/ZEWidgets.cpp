@@ -50,13 +50,17 @@
 
 namespace
 {
-	const FLinearColor OptionButtonColor(0.15f, 0.15f, 0.15f, 0.9f);
+	// STYLE.md section 6: dark ink buttons (#22252A) with paper text (#F4EFE6), crimson when focused.
+	const FLinearColor OptionButtonColor(0.016f, 0.018f, 0.023f, 0.95f);
 	const FLinearColor OptionFocusColor(0.75f, 0.1f, 0.06f, 1.f);
 }
 
 namespace ZEUI
 {
-	const FLinearColor PanelColor(0.f, 0.f, 0.f, 0.55f);
+	// STYLE.md section 6: dark slate HUD backing (#181D27 at 0.85 alpha) with rounded corners.
+	const FLinearColor PanelColor(0.0091f, 0.0123f, 0.0203f, 0.85f);
+	const FLinearColor PaperText(0.905f, 0.862f, 0.791f);
+	constexpr float PanelCornerRadius = 6.f;
 	const FLinearColor Accent(0.85f, 0.12f, 0.08f);
 	const FLinearColor Gold(1.f, 0.78f, 0.15f);
 
@@ -78,6 +82,10 @@ namespace ZEUI
 	UBorder* MakePanel(UWidgetTree* Tree, UWidget* Content, const FLinearColor& Color, const FMargin& Padding = FMargin(8.f))
 	{
 		UBorder* Border = Tree->ConstructWidget<UBorder>();
+		FSlateBrush Brush;
+		Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
+		Brush.OutlineSettings = FSlateBrushOutlineSettings(PanelCornerRadius);
+		Border->SetBrush(Brush);
 		Border->SetBrushColor(Color);
 		Border->SetPadding(Padding);
 		if (Content)
@@ -641,8 +649,8 @@ void UZEMenuWidget::BuildTree()
 	for (const TPair<FText, EZEMenuAction>& Spec : ButtonSpecs)
 	{
 		UButton* Button = WidgetTree->ConstructWidget<UButton>();
-		Button->SetBackgroundColor(FLinearColor(0.15f, 0.15f, 0.15f, 0.9f));
-		Button->SetContent(MakeText(WidgetTree, Spec.Key, 22, FLinearColor::White, ETextJustify::Center));
+		Button->SetBackgroundColor(OptionButtonColor);
+		Button->SetContent(MakeText(WidgetTree, Spec.Key, 22, PaperText, ETextJustify::Center));
 
 		USizeBox* Size = WidgetTree->ConstructWidget<USizeBox>();
 		Size->SetWidthOverride(360.f);
@@ -687,7 +695,7 @@ void UZEMenuWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		const bool bFocused = Button->HasKeyboardFocus() || Button->IsHovered();
 		bAnyFocused |= Button->HasKeyboardFocus();
-		Button->SetBackgroundColor(bFocused ? FLinearColor(0.75f, 0.1f, 0.06f, 1.f) : FLinearColor(0.15f, 0.15f, 0.15f, 0.9f));
+		Button->SetBackgroundColor(bFocused ? OptionFocusColor : OptionButtonColor);
 	}
 	// A click on the background would leave nothing focused: gamepads could no longer navigate.
 	// Not while the options screen is on top: it owns the focus then.

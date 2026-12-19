@@ -19,6 +19,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class ADungeonGenerator;
 class ADynamite;
+class UMaterialParameterCollection;
 
 /** Static mesh piece (hair, hat, backpack...) attached to a socket of the player model. */
 USTRUCT(BlueprintType)
@@ -195,6 +196,44 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = "0"))
 	float RoomCameraMoveTime = 0.35f;
 
+	// --- Diorama camera (STYLE.md section 2) ---
+
+	/** Camera pitch in degrees (negative looks down). STYLE.md: -38 to -42. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style", meta = (ClampMin = "-89", ClampMax = "0"))
+	float CameraPitch = -40.f;
+
+	/** Camera yaw in degrees: 45 looks along the room diagonal, isometric style. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style")
+	float CameraYaw = 45.f;
+
+	/** Horizontal field of view. Narrow (26-32) to flatten the perspective. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style", meta = (ClampMin = "5", ClampMax = "120"))
+	float CameraFieldOfView = 30.f;
+
+	/** Camera distance (cm) from the framed point. Long, to fit a room with the narrow lens. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style", meta = (ClampMin = "0"))
+	float CameraArmLength = 4700.f;
+
+	/** Framing shift (cm) towards the camera on the ground plane, to balance the tilted view of the room. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style")
+	float CameraFramingOffset = 250.f;
+
+	/** Spring arm lag speed. STYLE.md: 6-8. 0 disables the lag. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style", meta = (ClampMin = "0"))
+	float CameraLagSpeed = 7.f;
+
+	/** Depth of field aperture; the focal distance follows the player every frame. STYLE.md: 2.0-2.8. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style", meta = (ClampMin = "0.5"))
+	float DepthOfFieldFstop = 2.4f;
+
+	/** Depth of field sensor width (mm). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style", meta = (ClampMin = "1"))
+	float DepthOfFieldSensorWidth = 36.f;
+
+	/** Parameter collection that receives the player position (wall occlusion dither). Made by setup_diorama_style.py. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Style")
+	TObjectPtr<UMaterialParameterCollection> WorldInteractionCollection;
+
 	/** Kick the camera on every shot (weapon RecoilStrength). Off: the camera only shakes with explosions and slams. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera")
 	bool bCameraRecoilOnFire = false;
@@ -243,6 +282,12 @@ private:
 
 	/** Moves the camera boom to the current room's centre (or keeps it on the character without a dungeon). */
 	void UpdateCamera(float DeltaSeconds);
+
+	/** Applies the Camera|Style values to the boom and camera (pitch, yaw, lens, lag, depth of field). */
+	void ApplyCameraStyle();
+
+	/** Keeps the depth of field focused on the player and feeds the player position to WorldInteractionCollection. */
+	void UpdateCameraStyle();
 
 	TWeakObjectPtr<ADungeonGenerator> DungeonGenerator;
 

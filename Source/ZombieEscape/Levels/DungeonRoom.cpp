@@ -102,10 +102,19 @@ void ADungeonRoom::InitializeRoom(ADungeonGenerator* InGenerator, const FDungeon
 	Theme = InTheme;
 	bHasLevelColor = InLevelColor != nullptr;
 	LevelColor = bHasLevelColor ? *InLevelColor : FLinearColor::White;
+	if (UMaterialInterface* DioramaWall = DioramaWallMaterial.LoadSynchronous())
+	{
+		WallTintMaterial = DioramaWall;
+	}
+	if (UMaterialInterface* DioramaFloor = DioramaFloorMaterial.LoadSynchronous())
+	{
+		FloorMaterial = DioramaFloor;
+	}
 	if (bHasLevelColor && WallTintMaterial != nullptr)
 	{
 		LevelWallMaterial = UMaterialInstanceDynamic::Create(WallTintMaterial, this);
 		LevelWallMaterial->SetVectorParameterValue(TEXT("Color"), LevelColor);
+		LevelWallMaterial->SetScalarParameterValue(TEXT("LevelTint"), LevelWallStoneTint);
 		LevelWallMaterial->SetScalarParameterValue(TEXT("TintAmount"), LevelWallTintAmount);
 		LevelWallMaterial->SetScalarParameterValue(TEXT("Brightness"), LevelWallBrightness);
 	}
@@ -151,7 +160,7 @@ void ADungeonRoom::BuildGeometry()
 	{
 		if (bHasLevelColor)
 		{
-			FloorColor = LevelColor.Desaturate(LevelFloorDesaturation) * LevelFloorBrightness;
+			FloorColor = FMath::Lerp(FloorStoneColor, LevelColor.Desaturate(LevelFloorDesaturation), LevelFloorTint) * LevelFloorBrightness;
 		}
 		else if (Theme != nullptr)
 		{
