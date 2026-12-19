@@ -28,6 +28,17 @@ struct ZOMBIEESCAPE_API FRoomPropEntry
 	/** Solid obstacle (collision, cuts the navmesh). Otherwise pure floor decoration. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prop")
 	bool bBlocksMovement = true;
+
+	/**
+	 * Boundary pieces only: laid along the room edge (mesh X along the edge, front -Y towards the room) and placed
+	 * end to end, like a fence or a wall. Otherwise the piece gets a random yaw (trees, rocks, bushes).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prop")
+	bool bAlignToEdge = false;
+
+	/** Boundary pieces aligned to the edge: free space left after each one along the edge, in cm (rows of graves). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Prop", meta = (ClampMin = "0"))
+	float EdgeGap = 0.f;
 };
 
 /**
@@ -60,6 +71,31 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Props")
 	TArray<FRoomPropEntry> Props;
+
+	/**
+	 * Open-air level (forest, cemetery): rooms have no visible walls. Their edges are lined with the boundary props
+	 * below (tall ones on the sides away from the camera, low ones on the sides near it) and the collision stays on
+	 * the invisible wall boxes. Doorways are gaps between obstacles, closed by BoundaryDoorBarrierMesh while fighting.
+	 * Pieces made in Blender (Tools/Blender/build_boundary_models.py), set by Tools/Python/setup_boundary_props.py.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary")
+	bool bNaturalBoundary = false;
+
+	/** Along the edges away from the camera: trees, niche walls, fences... (can be tall, they hide nothing). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary")
+	TArray<FRoomPropEntry> TallBoundaryProps;
+
+	/** Along the edges near the camera: low obstacles (logs, rocks, graves) so the player is never hidden. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary")
+	TArray<FRoomPropEntry> LowBoundaryProps;
+
+	/** Fills a doorway while the room fights. Pivot centred on the ground, spanning X, front -Y; stretched to the door width. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary")
+	TObjectPtr<UStaticMesh> BoundaryDoorBarrierMesh;
+
+	/** Ground around the room, under the boundary props (flat colour). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary")
+	FLinearColor BoundaryGroundColor = FLinearColor(0.05f, 0.12f, 0.07f);
 
 	/** Floor colour of the combat rooms (special rooms keep their type colour). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Floor")

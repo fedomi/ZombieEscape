@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Levels/DungeonLayout.h"
+#include "Levels/RoomBoundaryLayout.h"
 #include "Levels/RoomPropLayout.h"
 #include "DungeonRoom.generated.h"
 
@@ -36,6 +37,8 @@ enum class EDungeonRoomState : uint8
  * With a theme (URoomThemeData), the cubes only collide: the theme's wall and door meshes are fitted
  * over them and props are scattered inside (more on deeper levels), away from doorways and the centre.
  * Enemies spawn at random points inside the room, outside the solid props.
+ * Open-air themes (URoomThemeData::bNaturalBoundary, levels 1 and 2) show no walls at all: natural obstacles line
+ * the edges over a strip of ground, doorways are gaps between them and a barrier fills them while fighting.
  */
 UCLASS(Blueprintable)
 class ZOMBIEESCAPE_API ADungeonRoom : public AActor
@@ -276,6 +279,24 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Props", meta = (ClampMin = "0"))
 	float SpawnPropClearance = 60.f;
 
+	// --- Natural boundary (open-air themes) ---
+
+	/** Where the obstacles go along the edges (tall on the sides away from the camera, low on the near ones). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary")
+	FRoomBoundaryLayoutParams BoundaryLayout;
+
+	/** The ground under the obstacles reaches this far out of the room, in cm. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary", meta = (ClampMin = "0"))
+	float BoundaryGroundMargin = 900.f;
+
+	/** The ground's top sits this far below the room floor, in cm (no flicker where it meets the floor). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary", meta = (ClampMin = "0"))
+	float BoundaryGroundDrop = 2.f;
+
+	/** Flat lit "Color" material of that ground, tinted with the theme's BoundaryGroundColor (M_RoomFloor). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary")
+	TObjectPtr<UMaterialInterface> BoundaryGroundMaterial;
+
 	// --- Rewards ---
 
 	/** Chance of a reward appearing in the centre when a combat room is cleared. */
@@ -322,14 +343,26 @@ private:
 	/** Whether the theme provides the walls (the cubes then only collide). */
 	bool HasThemedArchitecture() const;
 
-	/** Light strip beyond the doorway and glow inside it, on side DirIndex (shown while the door is open). */
-	void AddDoorLight(int32 DirIndex);
+	/**
+	 * Light strip beyond the doorway and glow inside it, on side DirIndex (shown while the door is open).
+	 * bOuterStrip false skips the strip (open-air rooms: the ground goes on outside, it would fade to black over it).
+	 */
+	void AddDoorLight(int32 DirIndex, bool bOuterStrip = true);
 
 	/** Theme walls and door arches over one side of the room. A treasure doorway gets its arch, in yellow, on both sides. */
 	void BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor, bool bTreasureDoor = false);
 
 	/** Padlock on the room side of the treasure door on side DirIndex (shown while it is locked). */
 	void AddPadlock(int32 DirIndex);
+
+	/** Whether the theme is open-air: obstacles along the edges instead of walls. */
+	bool HasNaturalBoundary() const;
+
+	/** Obstacles along every edge and the ground under them (open-air themes). */
+	void BuildNaturalBoundary();
+
+	/** Theme barrier across the doorway on side DirIndex, shown while the door is closed (open-air themes). */
+	void AddDoorBarrier(int32 DirIndex);
 	void SpawnProps();
 	bool IsBlockedByProp(const FVector& WorldLocation) const;
 

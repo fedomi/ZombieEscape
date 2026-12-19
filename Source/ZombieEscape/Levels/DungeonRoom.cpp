@@ -64,6 +64,7 @@ ADungeonRoom::ADungeonRoom()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Padlock(TEXT("/Game/Art/Padlock/SM_Padlock.SM_Padlock"));
 	TreasureArchMaterial = FloorMat.Object;
 	PadlockMaterial = FloorMat.Object;
+	BoundaryGroundMaterial = FloorMat.Object;
 	PadlockMesh = Padlock.Object;
 	PadlockColors = {
 		FLinearColor(0.95f, 0.62f, 0.08f),
@@ -180,7 +181,10 @@ void ADungeonRoom::BuildGeometry()
 
 	const float SegmentLength = (RoomSize - DoorWidth) * 0.5f;
 	const float WallZ = WallHeight * 0.5f;
-	const bool bThemed = HasThemedArchitecture();
+	const bool bNatural = HasNaturalBoundary();
+	const bool bThemed = !bNatural && HasThemedArchitecture();
+	// Themed walls and open-air edges draw their own look: the cubes only collide.
+	const bool bShowCubes = !bThemed && !bNatural;
 
 	for (int32 DirIndex = 0; DirIndex < DungeonDirection::Count; ++DirIndex)
 	{
@@ -198,15 +202,15 @@ void ADungeonRoom::BuildGeometry()
 		// Two wall segments leaving a gap in the middle of the side.
 		const float SegmentOffset = DoorWidth * 0.5f + SegmentLength * 0.5f;
 		AddBox(*FString::Printf(TEXT("Wall_%d_A"), DirIndex), WallCenter + Tangent * SegmentOffset, SizeFor(SegmentLength), WallColor)
-			->SetVisibility(!bThemed);
+			->SetVisibility(bShowCubes);
 		AddBox(*FString::Printf(TEXT("Wall_%d_B"), DirIndex), WallCenter - Tangent * SegmentOffset, SizeFor(SegmentLength), WallColor)
-			->SetVisibility(!bThemed);
+			->SetVisibility(bShowCubes);
 
 		const FName GapName = *FString::Printf(TEXT("Gap_%d"), DirIndex);
 		if (!RoomData.HasDoor(Direction))
 		{
 			// No neighbour: seal the gap.
-			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor)->SetVisibility(!bThemed);
+			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor)->SetVisibility(bShowCubes);
 			if (bThemed)
 			{
 				BuildThemedSide(Direction, false, false);
@@ -222,7 +226,7 @@ void ADungeonRoom::BuildGeometry()
 		{
 			// Fake wall: looks like the rest (slightly lighter, the only hint) but can be walked through.
 			// Themed: a regular wall piece without collision.
-			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor * 1.35f, false, false)->SetVisibility(!bThemed);
+			AddBox(GapName, WallCenter, SizeFor(DoorWidth), WallColor * 1.35f, false, false)->SetVisibility(bShowCubes);
 			if (bThemed)
 			{
 				BuildThemedSide(Direction, false, false);
@@ -233,7 +237,11 @@ void ADungeonRoom::BuildGeometry()
 		// Real door: hidden while open, shown and blocking while the room is being fought.
 		UStaticMeshComponent* Door = AddBox(GapName, WallCenter, SizeFor(DoorWidth) * FVector(1.f, 1.f, 0.9f), DoorColor);
 		Doors[DirIndex] = Door;
-		AddDoorLight(DirIndex);
+		AddDoorLight(DirIndex, !bNatural);
+		if (bNatural)
+		{
+			AddDoorBarrier(DirIndex);
+		}
 		const bool bTreasureDoor = RoomData.Type == EDungeonRoomType::Treasure
 			|| (Neighbour != nullptr && Neighbour->Type == EDungeonRoomType::Treasure);
 		if (bThemed)
@@ -249,11 +257,111 @@ void ADungeonRoom::BuildGeometry()
 	InteriorTrigger->SetBoxExtent(FVector(Half - TriggerInset, Half - TriggerInset, 150.f));
 	InteriorTrigger->SetRelativeLocation(FVector(0.f, 0.f, 150.f));
 
+	if (bNatural)
+	{
+		BuildNaturalBoundary();
+	}
 	SpawnProps();
 	SetDoorsClosed(false);
 }
 
-void ADungeonRoom::AddDoorLight(int32 DirIndex)
+bool ADungeonRoom::HasNaturalBoundary() const
+{
+	return Theme != nullptr && Theme->bNaturalBoundary
+		&& (Theme->TallBoundaryProps.Num() > 0 || Theme->LowBoundaryProps.Num() > 0);
+}
+
+void ADungeonRoom::AddDoorBarrier(int32 DirIndex)
+{
+	UStaticMesh* Mesh = Theme != nullptr ? Theme->BoundaryDoorBarrierMesh.Get() : nullptr;
+	if (Mesh == nullptr)
+	{
+		return; // The door cube shows instead (SetDoorsClosed).
+	}
+	FRoomBoundaryLayoutParams Params = BoundaryLayout;
+	Params.DoorWidth = DoorWidth;
+	const FVector Normal = DungeonDirection::ToVector(EDungeonDirection(DirIndex));
+	// Front (-Y) towards the room, stretched over the whole gap between the obstacles.
+	const FRotator Rotation = FRotationMatrix::MakeFromXY(FVector(Normal.Y, -Normal.X, 0.f), Normal).Rotator();
+	const FVector Extent = Mesh->GetBoundingBox().GetExtent();
+	const float LengthScale = FRoomBoundaryLayout::GetDoorGapHalfWidth(Params) / FMath::Max(Extent.X, 1.f);
+	// Its room-side face lines up with the door's collision box, so the player never walks into it.
+	const float Outward = FMath::Max(0.f, Extent.Y - WallThickness);
+	DoorClosedVisuals[DirIndex] = AddMeshPiece(*FString::Printf(TEXT("DoorBarrier_%d"), DirIndex), Mesh,
+		Normal * (RoomSize * 0.5f + Outward), Rotation, FVector(LengthScale, 1.f, 1.f), false);
+}
+
+void ADungeonRoom::BuildNaturalBoundary()
+{
+	// Ground under the obstacles, a little below the floor so it never shows through it.
+	const float GroundSize = RoomSize + 2.f * BoundaryGroundMargin;
+	const float GroundThickness = 20.f;
+	UStaticMeshComponent* Ground = AddBox(TEXT("BoundaryGround"), FVector(0.f, 0.f, -BoundaryGroundDrop - GroundThickness * 0.5f),
+		FVector(GroundSize, GroundSize, GroundThickness), Theme->BoundaryGroundColor, false, false);
+	if (BoundaryGroundMaterial != nullptr)
+	{
+		Ground->SetMaterial(0, BoundaryGroundMaterial);
+		UCombatLibrary::TintMesh(Ground, Theme->BoundaryGroundColor);
+	}
+
+	auto MakeCandidates = [](const TArray<FRoomPropEntry>& Entries)
+	{
+		TArray<FRoomBoundaryCandidate> Candidates;
+		for (const FRoomPropEntry& Entry : Entries)
+		{
+			FRoomBoundaryCandidate& Candidate = Candidates.AddDefaulted_GetRef();
+			Candidate.Weight = Entry.Mesh != nullptr ? Entry.Weight : 0.f;
+			Candidate.ScaleRange = Entry.ScaleRange;
+			Candidate.bAlignToEdge = Entry.bAlignToEdge;
+			Candidate.EdgeGap = Entry.EdgeGap;
+			if (Entry.Mesh != nullptr)
+			{
+				// Edge pieces lie along X; loose ones turn at random, so their footprint is their widest extent.
+				const FVector Extent = Entry.Mesh->GetBoundingBox().GetExtent();
+				Candidate.HalfLength = Entry.bAlignToEdge ? Extent.X : FMath::Max(Extent.X, Extent.Y);
+				Candidate.HalfDepth = Entry.bAlignToEdge ? Extent.Y : Candidate.HalfLength;
+			}
+		}
+		return Candidates;
+	};
+	const TArray<FRoomBoundaryCandidate> Tall = MakeCandidates(Theme->TallBoundaryProps);
+	const TArray<FRoomBoundaryCandidate> Low = MakeCandidates(Theme->LowBoundaryProps);
+
+	FRoomBoundaryLayoutParams Params = BoundaryLayout;
+	Params.RoomSize = RoomSize;
+	Params.DoorWidth = DoorWidth;
+	if (const AZombieEscapeCharacter* Player = Cast<AZombieEscapeCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	{
+		Params.ViewYaw = Player->GetCameraYaw();
+	}
+
+	// Gaps only where a real door opens; secret passages stay hidden behind the obstacles.
+	uint8 DoorMask = 0;
+	for (int32 DirIndex = 0; DirIndex < DungeonDirection::Count; ++DirIndex)
+	{
+		if (Doors[DirIndex] != nullptr)
+		{
+			DoorMask |= DungeonDirection::ToBit(EDungeonDirection(DirIndex));
+		}
+	}
+
+	const ADungeonGenerator* Gen = Generator.Get();
+	const int32 LevelSeed = Gen ? Gen->GetLevelSeed(LevelIndex) : LevelIndex;
+	constexpr uint32 BoundarySeedSalt = 0x45444745; // "EDGE"
+	FRandomStream Stream(HashCombine(HashCombine(GetTypeHash(LevelSeed), GetTypeHash(RoomData.Cell)), BoundarySeedSalt));
+	const TArray<FRoomBoundaryPlacement> Placements = FRoomBoundaryLayout::Generate(Stream, Params, Tall, Low, DoorMask);
+
+	for (int32 Index = 0; Index < Placements.Num(); ++Index)
+	{
+		const FRoomBoundaryPlacement& Placement = Placements[Index];
+		const FRoomPropEntry& Entry = (Placement.bTall ? Theme->TallBoundaryProps : Theme->LowBoundaryProps)[Placement.CandidateIndex];
+		// No collision: the invisible wall boxes keep the player in, the pieces stand on or beyond them.
+		AddMeshPiece(*FString::Printf(TEXT("Boundary_%d"), Index), Entry.Mesh, FVector(Placement.Location, 0.f),
+			FRotator(0.f, Placement.Yaw, 0.f), FVector(Placement.Scale), false);
+	}
+}
+
+void ADungeonRoom::AddDoorLight(int32 DirIndex, bool bOuterStrip)
 {
 	if (DoorLightPlane == nullptr)
 	{
@@ -278,7 +386,10 @@ void ADungeonRoom::AddDoorLight(int32 DirIndex)
 		UCombatLibrary::TintMesh(Plane, Color);
 		return Plane;
 	};
-	DoorLights[DirIndex] = AddPlane(TEXT("DoorLight"), DoorLightMaterial, DoorLightColor, DoorLightLength, 0.5f, true);
+	if (bOuterStrip)
+	{
+		DoorLights[DirIndex] = AddPlane(TEXT("DoorLight"), DoorLightMaterial, DoorLightColor, DoorLightLength, 0.5f, true);
+	}
 	DoorSpills[DirIndex] = AddPlane(TEXT("DoorSpill"), DoorSpillMaterial, DoorSpillColor, DoorSpillLength, 1.f, false);
 }
 
