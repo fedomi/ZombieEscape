@@ -11,6 +11,9 @@ class ADungeonRoom;
 class ALevelExitPortal;
 class APickupBase;
 class URoomThemeData;
+class UCameraComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class ANavMeshBoundsVolume;
 class AZombieEscapeEnemyBase;
 class AZombieEscapeCharacter;
@@ -98,6 +101,12 @@ public:
 
 	/** Whether rooms other than the current one are hidden (bShowOnlyCurrentRoom). */
 	bool IsShowingOnlyCurrentRoom() const { return bShowOnlyCurrentRoom; }
+
+	/** Fallback custom stencil of the blurred outside when there is no generator. */
+	static constexpr int32 DefaultOutsideStencilValue = 4;
+
+	/** Custom stencil value rooms write on their outside scenery, read by the outside blur. */
+	int32 GetOutsideStencilValue() const { return OutsideStencilValue; }
 
 	/** Hint for the locked door within reach of the player; empty when there is none. */
 	UFUNCTION(BlueprintPure, Category = "Dungeon")
@@ -210,6 +219,33 @@ protected:
 	/** Colour of the given level (1-based), or false when LevelColors is empty. */
 	bool GetLevelColor(int32 Level, FLinearColor& OutColor) const;
 
+	// --- Outside blur (open-air levels) ---
+
+	/**
+	 * Post-process material that blurs what lies outside the current room on open-air levels (themes with
+	 * bNaturalBoundary): the pixels whose visible surface is in custom stencil OutsideStencilValue (ground around the
+	 * room, back row and outside scenery). The room, its edge row, characters, pickups and the HUD stay sharp.
+	 * Made by Tools/Python/setup_outside_blur.py; added to the player camera's blendables at runtime.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|OutsideBlur")
+	TSoftObjectPtr<UMaterialInterface> OutsideBlurMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Art/PostProcess/M_PP_OutsideBlur.M_PP_OutsideBlur")));
+
+	/** Custom stencil value of the outside (keep clear of the status tints, 1 and 2). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|OutsideBlur", meta = (ClampMin = "3", ClampMax = "255"))
+	int32 OutsideStencilValue = DefaultOutsideStencilValue;
+
+	/** Blur radius in pixels at 1080p (scales with the resolution). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|OutsideBlur", meta = (ClampMin = "0"))
+	float OutsideBlurRadius = 12.f;
+
+	/** Haze colour mixed into the blurred outside (STYLE.md cool teal-indigo shadow). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|OutsideBlur")
+	FLinearColor OutsideTint = FLinearColor(0.049f, 0.107f, 0.181f);
+
+	/** How much of OutsideTint goes into the outside (0 = only blurred). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dungeon|OutsideBlur", meta = (ClampMin = "0", ClampMax = "1"))
+	float OutsideTintAmount = 0.2f;
+
 	// --- Transition between levels ---
 
 	/** Name of each level shown on the black screen between levels (index 0 = level 1). Empty = only "Nivel N". */
@@ -272,6 +308,8 @@ private:
 	void MovePlayerToStart();
 	/** Shows the current room and what stands inside it, and hides every other room (bShowOnlyCurrentRoom). */
 	void UpdateRoomVisibility();
+	/** Turns the outside blur on the player's camera on for open-air levels and off for the rest. */
+	void UpdateOutsideBlur();
 	/** Locked door of the current room within LockedDoorReach of Player, if any. */
 	bool IsLockedDoorInReach(const AActor* Player) const;
 	void UpdateNavigationBounds();
@@ -303,4 +341,7 @@ private:
 	/** A key has been spent on this level's treasure room. */
 	bool bTreasureUnlocked = false;
 	FTimerHandle TransitionTimer;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> OutsideBlurInstance;
 };

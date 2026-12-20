@@ -5,6 +5,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/CombatLibrary.h"
 #include "Core/HealthComponent.h"
@@ -237,13 +238,13 @@ void ADungeonRoom::BuildGeometry()
 		// Real door: hidden while open, shown and blocking while the room is being fought.
 		UStaticMeshComponent* Door = AddBox(GapName, WallCenter, SizeFor(DoorWidth) * FVector(1.f, 1.f, 0.9f), DoorColor);
 		Doors[DirIndex] = Door;
-		AddDoorLight(DirIndex, !bNatural);
+		const bool bTreasureDoor = RoomData.Type == EDungeonRoomType::Treasure
+			|| (Neighbour != nullptr && Neighbour->Type == EDungeonRoomType::Treasure);
+		AddDoorLight(DirIndex, bNatural, bTreasureDoor);
 		if (bNatural)
 		{
 			AddDoorBarrier(DirIndex);
 		}
-		const bool bTreasureDoor = RoomData.Type == EDungeonRoomType::Treasure
-			|| (Neighbour != nullptr && Neighbour->Type == EDungeonRoomType::Treasure);
 		if (bThemed)
 		{
 			BuildThemedSide(Direction, true, true, bTreasureDoor);
@@ -293,15 +294,28 @@ void ADungeonRoom::AddDoorBarrier(int32 DirIndex)
 
 void ADungeonRoom::BuildNaturalBoundary()
 {
-	// Ground under the obstacles, a little below the floor so it never shows through it.
-	const float GroundSize = RoomSize + 2.f * BoundaryGroundMargin;
+	// Ground under the obstacles: a frame of four slabs around the floor (never under it, or the outside blur would
+	// see it through the floor), a little lower so their seam with the floor never flickers.
+	const float Half = RoomSize * 0.5f;
+	const float Margin = BoundaryGroundMargin;
 	const float GroundThickness = 20.f;
-	UStaticMeshComponent* Ground = AddBox(TEXT("BoundaryGround"), FVector(0.f, 0.f, -BoundaryGroundDrop - GroundThickness * 0.5f),
-		FVector(GroundSize, GroundSize, GroundThickness), Theme->BoundaryGroundColor, false, false);
-	if (BoundaryGroundMaterial != nullptr)
+	const float GroundZ = -BoundaryGroundDrop - GroundThickness * 0.5f;
+	const struct { FVector Center; FVector Size; } Slabs[] = {
+		{ FVector(0.f, Half + Margin * 0.5f, GroundZ), FVector(RoomSize + 2.f * Margin, Margin, GroundThickness) },
+		{ FVector(0.f, -Half - Margin * 0.5f, GroundZ), FVector(RoomSize + 2.f * Margin, Margin, GroundThickness) },
+		{ FVector(Half + Margin * 0.5f, 0.f, GroundZ), FVector(Margin, RoomSize, GroundThickness) },
+		{ FVector(-Half - Margin * 0.5f, 0.f, GroundZ), FVector(Margin, RoomSize, GroundThickness) },
+	};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Slabs); ++Index)
 	{
-		Ground->SetMaterial(0, BoundaryGroundMaterial);
-		UCombatLibrary::TintMesh(Ground, Theme->BoundaryGroundColor);
+		UStaticMeshComponent* Ground = AddBox(*FString::Printf(TEXT("BoundaryGround_%d"), Index), Slabs[Index].Center,
+			Slabs[Index].Size, Theme->BoundaryGroundColor, false, false);
+		if (BoundaryGroundMaterial != nullptr)
+		{
+			Ground->SetMaterial(0, BoundaryGroundMaterial);
+			UCombatLibrary::TintMesh(Ground, Theme->BoundaryGroundColor);
+		}
+		MarkAsOutside(Ground);
 	}
 
 	auto MakeCandidates = [](const TArray<FRoomPropEntry>& Entries)
@@ -356,12 +370,70 @@ void ADungeonRoom::BuildNaturalBoundary()
 		const FRoomBoundaryPlacement& Placement = Placements[Index];
 		const FRoomPropEntry& Entry = (Placement.bTall ? Theme->TallBoundaryProps : Theme->LowBoundaryProps)[Placement.CandidateIndex];
 		// No collision: the invisible wall boxes keep the player in, the pieces stand on or beyond them.
-		AddMeshPiece(*FString::Printf(TEXT("Boundary_%d"), Index), Entry.Mesh, FVector(Placement.Location, 0.f),
-			FRotator(0.f, Placement.Yaw, 0.f), FVector(Placement.Scale), false);
+		UStaticMeshComponent* Piece = AddMeshPiece(*FString::Printf(TEXT("Boundary_%d"), Index), Entry.Mesh,
+			FVector(Placement.Location, 0.f), FRotator(0.f, Placement.Yaw, 0.f), FVector(Placement.Scale), false);
+		// Only the row right on the edge stays sharp; the back row belongs to the blurred outside.
+		if (Placement.bBackRow)
+		{
+			MarkAsOutside(Piece);
+		}
+	}
+
+	BuildOutsideScenery(Tall, Low, Params, DoorMask);
+}
+
+void ADungeonRoom::MarkAsOutside(UPrimitiveComponent* Component) const
+{
+	if (Component == nullptr)
+	{
+		return;
+	}
+	const ADungeonGenerator* Gen = Generator.Get();
+	Component->SetRenderCustomDepth(true);
+	Component->SetCustomDepthStencilValue(Gen ? Gen->GetOutsideStencilValue() : ADungeonGenerator::DefaultOutsideStencilValue);
+}
+
+void ADungeonRoom::BuildOutsideScenery(TArrayView<const FRoomBoundaryCandidate> Tall, TArrayView<const FRoomBoundaryCandidate> Low,
+	const FRoomBoundaryLayoutParams& Params, uint8 DoorMask)
+{
+	const ADungeonGenerator* Gen = Generator.Get();
+	const int32 LevelSeed = Gen ? Gen->GetLevelSeed(LevelIndex) : LevelIndex;
+	constexpr uint32 OutsideSeedSalt = 0x4F555453; // "OUTS"
+	FRandomStream Stream(HashCombine(HashCombine(GetTypeHash(LevelSeed), GetTypeHash(RoomData.Cell)), OutsideSeedSalt));
+	const TArray<FRoomBoundaryPlacement> Placements = FRoomBoundaryLayout::GenerateOutside(Stream, Params, Tall, Low, DoorMask);
+
+	// One instanced component per mesh: hundreds of pieces in a handful of draw calls, no collision.
+	TMap<UStaticMesh*, UInstancedStaticMeshComponent*> Instancers;
+	for (const FRoomBoundaryPlacement& Placement : Placements)
+	{
+		const FRoomPropEntry& Entry = (Placement.bTall ? Theme->TallBoundaryProps : Theme->LowBoundaryProps)[Placement.CandidateIndex];
+		if (Entry.Mesh == nullptr)
+		{
+			continue;
+		}
+		UInstancedStaticMeshComponent*& Instancer = Instancers.FindOrAdd(Entry.Mesh);
+		if (Instancer == nullptr)
+		{
+			Instancer = NewObject<UInstancedStaticMeshComponent>(this, *FString::Printf(TEXT("Outside_%s"), *Entry.Mesh->GetName()));
+			Instancer->SetMobility(EComponentMobility::Movable);
+			Instancer->SetStaticMesh(Entry.Mesh);
+			Instancer->SetupAttachment(Root);
+			Instancer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Instancer->SetCanEverAffectNavigation(false);
+			Instancer->SetCastShadow(bOutsideSceneryCastsShadows);
+			if (OutsideSceneryCullDistance > 0.f)
+			{
+				Instancer->SetCullDistances(0, FMath::RoundToInt(OutsideSceneryCullDistance));
+			}
+			MarkAsOutside(Instancer);
+			Instancer->RegisterComponent();
+			AddInstanceComponent(Instancer);
+		}
+		Instancer->AddInstance(FTransform(FRotator(0.f, Placement.Yaw, 0.f), FVector(Placement.Location, 0.f), FVector(Placement.Scale)));
 	}
 }
 
-void ADungeonRoom::AddDoorLight(int32 DirIndex, bool bOuterStrip)
+void ADungeonRoom::AddDoorLight(int32 DirIndex, bool bOpenAir, bool bTreasureDoor)
 {
 	if (DoorLightPlane == nullptr)
 	{
@@ -386,11 +458,13 @@ void ADungeonRoom::AddDoorLight(int32 DirIndex, bool bOuterStrip)
 		UCombatLibrary::TintMesh(Plane, Color);
 		return Plane;
 	};
-	if (bOuterStrip)
-	{
-		DoorLights[DirIndex] = AddPlane(TEXT("DoorLight"), DoorLightMaterial, DoorLightColor, DoorLightLength, 0.5f, true);
-	}
-	DoorSpills[DirIndex] = AddPlane(TEXT("DoorSpill"), DoorSpillMaterial, DoorSpillColor, DoorSpillLength, 1.f, false);
+	const FLinearColor LightColor = bTreasureDoor ? TreasureDoorLightColor : DoorLightColor;
+	const FLinearColor SpillColor = bTreasureDoor ? TreasureDoorSpillColor : DoorSpillColor;
+	// Open air: the opaque strip would fade into black over the ground outside, so the additive glow goes there too.
+	DoorLights[DirIndex] = bOpenAir
+		? AddPlane(TEXT("DoorLight"), DoorSpillMaterial, LightColor * OpenAirDoorLightBrightness, DoorLightLength, 0.5f, true)
+		: AddPlane(TEXT("DoorLight"), DoorLightMaterial, LightColor, DoorLightLength, 0.5f, true);
+	DoorSpills[DirIndex] = AddPlane(TEXT("DoorSpill"), DoorSpillMaterial, SpillColor, DoorSpillLength, 1.f, false);
 }
 
 void ADungeonRoom::ApplyLevelWallTint(UStaticMeshComponent* Piece)

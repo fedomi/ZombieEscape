@@ -221,6 +221,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight", meta = (ClampMin = "0"))
 	float DoorLightLength = 350.f;
 
+	/** Treasure room doors: gold light beyond the doorway (STYLE.md warm gold, #FFC94D). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight")
+	FLinearColor TreasureDoorLightColor = FLinearColor(1.f, 0.584f, 0.074f);
+
+	/** Treasure room doors: gold glow inside the doorway. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight")
+	FLinearColor TreasureDoorSpillColor = FLinearColor(0.45f, 0.28f, 0.03f);
+
+	/** Open-air rooms: the strip beyond the doorway is additive over the ground, its colour times this. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight", meta = (ClampMin = "0"))
+	float OpenAirDoorLightBrightness = 0.55f;
+
 	/** How far the glow reaches into the room, in cm. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|DoorLight", meta = (ClampMin = "0"))
 	float DoorSpillLength = 260.f;
@@ -287,11 +299,19 @@ protected:
 
 	/** The ground under the obstacles reaches this far out of the room, in cm. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary", meta = (ClampMin = "0"))
-	float BoundaryGroundMargin = 900.f;
+	float BoundaryGroundMargin = 1500.f;
 
 	/** The ground's top sits this far below the room floor, in cm (no flicker where it meets the floor). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary", meta = (ClampMin = "0"))
 	float BoundaryGroundDrop = 2.f;
+
+	/** The scenery outside the room casts shadows (on the ground around the room). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary")
+	bool bOutsideSceneryCastsShadows = true;
+
+	/** Outside scenery stops drawing this far from the camera, in cm (0 = never culled). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary", meta = (ClampMin = "0"))
+	float OutsideSceneryCullDistance = 0.f;
 
 	/** Flat lit "Color" material of that ground, tinted with the theme's BoundaryGroundColor (M_RoomFloor). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Room|Boundary")
@@ -345,9 +365,17 @@ private:
 
 	/**
 	 * Light strip beyond the doorway and glow inside it, on side DirIndex (shown while the door is open).
-	 * bOuterStrip false skips the strip (open-air rooms: the ground goes on outside, it would fade to black over it).
+	 * Open-air rooms draw the strip additive (it fades into the ground outside instead of into black).
+	 * Treasure doors glow gold.
 	 */
-	void AddDoorLight(int32 DirIndex, bool bOuterStrip = true);
+	void AddDoorLight(int32 DirIndex, bool bOpenAir, bool bTreasureDoor);
+
+	/** Puts a component in the custom stencil the outside blur reads (ADungeonGenerator::OutsideStencilValue). */
+	void MarkAsOutside(UPrimitiveComponent* Component) const;
+
+	/** Instanced scenery around the room, beyond the edge rows (open-air themes; blurred by the generator). */
+	void BuildOutsideScenery(TArrayView<const FRoomBoundaryCandidate> Tall, TArrayView<const FRoomBoundaryCandidate> Low,
+		const FRoomBoundaryLayoutParams& Params, uint8 DoorMask);
 
 	/** Theme walls and door arches over one side of the room. A treasure doorway gets its arch, in yellow, on both sides. */
 	void BuildThemedSide(EDungeonDirection Direction, bool bDoorway, bool bRealDoor, bool bTreasureDoor = false);

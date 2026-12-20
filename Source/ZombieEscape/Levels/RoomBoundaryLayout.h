@@ -65,6 +65,36 @@ struct ZOMBIEESCAPE_API FRoomBoundaryLayoutParams
 	/** Edge-aligned pieces get up to this much random yaw (degrees) so the lines are not perfectly straight. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary", meta = (ClampMin = "0"))
 	float AlignedYawJitter = 3.f;
+
+	// --- Scenery outside the room (blurred) ---
+
+	/** Scenery fills the space around the room up to this far from its edges, in cm (what the camera sees). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary|Outside", meta = (ClampMin = "0"))
+	float OutsideReach = 1300.f;
+
+	/** Beyond the far edges it starts this far out (behind the edge row and its back row). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary|Outside", meta = (ClampMin = "0"))
+	float OutsideFarInnerDistance = 480.f;
+
+	/** Beyond the near edges it starts this far out (only low pieces there: they stand between camera and room). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary|Outside", meta = (ClampMin = "0"))
+	float OutsideNearInnerDistance = 230.f;
+
+	/** Scenery is scattered on a jittered grid of this cell size, in cm... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary|Outside", meta = (ClampMin = "50"))
+	float OutsideCellSize = 260.f;
+
+	/** ...with one piece in this fraction of the cells (density). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary|Outside", meta = (ClampMin = "0", ClampMax = "1"))
+	float OutsideDensity = 0.8f;
+
+	/** Beyond the far edges, this fraction of the pieces are low ones (undergrowth between the trees). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary|Outside", meta = (ClampMin = "0", ClampMax = "1"))
+	float OutsideLowShareFar = 0.3f;
+
+	/** The path out of every doorway stays clear this much wider than the door gap on each side, in cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary|Outside", meta = (ClampMin = "0"))
+	float OutsidePathMargin = 60.f;
 };
 
 /** One kind of boundary piece. Footprint at scale 1: half its length along the edge and half its depth across it. */
@@ -85,6 +115,8 @@ struct FRoomBoundaryPlacement
 	int32 CandidateIndex = INDEX_NONE;
 	bool bTall = false;
 	bool bBackRow = false;
+	/** Scenery out beyond the edge rows (GenerateOutside). */
+	bool bOutside = false;
 	/** EDungeonDirection of the edge it lines. */
 	int32 Side = 0;
 	FVector2D Location = FVector2D::ZeroVector;
@@ -111,4 +143,15 @@ struct ZOMBIEESCAPE_API FRoomBoundaryLayout
 	 */
 	static TArray<FRoomBoundaryPlacement> Generate(FRandomStream& Stream, const FRoomBoundaryLayoutParams& Params,
 		TArrayView<const FRoomBoundaryCandidate> TallCandidates, TArrayView<const FRoomBoundaryCandidate> LowCandidates, uint8 DoorMask);
+
+	/**
+	 * Scenery for the space around the room, beyond the edge rows: tall and low pieces outside the far edges, only
+	 * low ones where the spot lies beyond a near edge. The paths out of the doorways stay clear. Side is the edge
+	 * the spot lies furthest beyond.
+	 */
+	static TArray<FRoomBoundaryPlacement> GenerateOutside(FRandomStream& Stream, const FRoomBoundaryLayoutParams& Params,
+		TArrayView<const FRoomBoundaryCandidate> TallCandidates, TArrayView<const FRoomBoundaryCandidate> LowCandidates, uint8 DoorMask);
+
+	/** Whether a spot (room-local) lies on the clear path out of one of the doorways in DoorMask, with Radius of margin. */
+	static bool IsOnDoorPath(const FRoomBoundaryLayoutParams& Params, uint8 DoorMask, const FVector2D& Location, float Radius);
 };

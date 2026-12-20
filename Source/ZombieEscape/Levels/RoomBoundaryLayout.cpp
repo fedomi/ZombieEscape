@@ -195,3 +195,111 @@ TArray<FRoomBoundaryPlacement> FRoomBoundaryLayout::Generate(FRandomStream& Stre
 	}
 	return Placements;
 }
+
+bool FRoomBoundaryLayout::IsOnDoorPath(const FRoomBoundaryLayoutParams& Params, uint8 DoorMask, const FVector2D& Location, float Radius)
+{
+	const float Half = Params.RoomSize * 0.5f;
+	const float PathHalfWidth = GetDoorGapHalfWidth(Params) + Params.OutsidePathMargin;
+	for (int32 Side = 0; Side < DungeonDirection::Count; ++Side)
+	{
+		if ((DoorMask & DungeonDirection::ToBit(EDungeonDirection(Side))) == 0)
+		{
+			continue;
+		}
+		const FVector2D Normal = SideNormal(Side);
+		const FVector2D Tangent(-Normal.Y, Normal.X);
+		const float Across = FVector2D::DotProduct(Location, Normal) - Half;
+		const float Along = FVector2D::DotProduct(Location, Tangent);
+		if (Across > -Radius && FMath::Abs(Along) < PathHalfWidth + Radius)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+TArray<FRoomBoundaryPlacement> FRoomBoundaryLayout::GenerateOutside(FRandomStream& Stream, const FRoomBoundaryLayoutParams& Params,
+	TArrayView<const FRoomBoundaryCandidate> TallCandidates, TArrayView<const FRoomBoundaryCandidate> LowCandidates, uint8 DoorMask)
+{
+	TArray<FRoomBoundaryPlacement> Placements;
+	const float Half = Params.RoomSize * 0.5f;
+	const float Extent = Half + Params.OutsideReach;
+	const float Cell = FMath::Max(50.f, Params.OutsideCellSize);
+	const int32 CellsPerSide = FMath::CeilToInt(2.f * Extent / Cell);
+
+	auto SideOf = [](float X, float Y)
+	{
+		const FVector2D Direction = FMath::Abs(X) >= FMath::Abs(Y) ? FVector2D(FMath::Sign(X), 0.f) : FVector2D(0.f, FMath::Sign(Y));
+		for (int32 Side = 0; Side < DungeonDirection::Count; ++Side)
+		{
+			if (SideNormal(Side).Equals(Direction, 0.01f))
+			{
+				return Side;
+			}
+		}
+		return 0;
+	};
+
+	for (int32 IX = 0; IX < CellsPerSide; ++IX)
+	{
+		for (int32 IY = 0; IY < CellsPerSide; ++IY)
+		{
+			// Same number of draws per cell, so the density does not shift the rest of the layout.
+			const float Roll = Stream.FRand();
+			const FVector2D Location(-Extent + (IX + Stream.FRand()) * Cell, -Extent + (IY + Stream.FRand()) * Cell);
+			const float PieceRoll = Stream.FRand();
+			const float ScaleRoll = Stream.FRand();
+			const float YawRoll = Stream.FRand();
+			if (Roll >= Params.OutsideDensity)
+			{
+				continue;
+			}
+
+			const float BeyondX = FMath::Abs(Location.X) - Half;
+			const float BeyondY = FMath::Abs(Location.Y) - Half;
+			const float Beyond = FMath::Max(BeyondX, BeyondY);
+			if (Beyond > Params.OutsideReach)
+			{
+				continue;
+			}
+			// Tall pieces only where every edge the spot lies beyond is a far one.
+			const bool bFarX = BeyondX <= 0.f || FRoomBoundaryLayout::IsFarSide(Params, SideOf(Location.X, 0.f));
+			const bool bFarY = BeyondY <= 0.f || FRoomBoundaryLayout::IsFarSide(Params, SideOf(0.f, Location.Y));
+			const bool bFarZone = bFarX && bFarY;
+			if (Beyond < (bFarZone ? Params.OutsideFarInnerDistance : Params.OutsideNearInnerDistance))
+			{
+				continue;
+			}
+
+			const bool bTall = bFarZone && TallCandidates.Num() > 0 && PieceRoll >= Params.OutsideLowShareFar;
+			TArrayView<const FRoomBoundaryCandidate> Pool = bTall ? TallCandidates : LowCandidates;
+			FRandomStream PickStream(int32(PieceRoll * MAX_int32));
+			const int32 Index = PickWeighted(PickStream, Pool, false);
+			if (Index == INDEX_NONE)
+			{
+				continue;
+			}
+			const FRoomBoundaryCandidate& Candidate = Pool[Index];
+			const float Scale = FMath::Lerp(Candidate.ScaleRange.X, FMath::Max(Candidate.ScaleRange.X, Candidate.ScaleRange.Y), ScaleRoll);
+			const float HalfLength = Candidate.HalfLength * Scale;
+			const float HalfDepth = Candidate.HalfDepth * Scale;
+			if (IsOnDoorPath(Params, DoorMask, Location, FMath::Max(HalfLength, HalfDepth)))
+			{
+				continue;
+			}
+
+			FRoomBoundaryPlacement& Placement = Placements.AddDefaulted_GetRef();
+			Placement.CandidateIndex = Index;
+			Placement.bTall = bTall;
+			Placement.bOutside = true;
+			Placement.Side = SideOf(Location.X, Location.Y);
+			Placement.Location = Location;
+			// Edge pieces (graves, fences) in rows on a square grid; loose ones at any angle.
+			Placement.Yaw = Candidate.bAlignToEdge ? 90.f * FMath::FloorToFloat(YawRoll * 4.f) : 360.f * YawRoll;
+			Placement.Scale = Scale;
+			Placement.HalfLength = HalfLength;
+			Placement.HalfDepth = HalfDepth;
+		}
+	}
+	return Placements;
+}

@@ -19,7 +19,9 @@
 #include "Player/ZombieEscapeCharacter.h"
 #include "Misc/Parse.h"
 #include "UI/ZombieEscapeHUD.h"
+#include "Camera/CameraComponent.h"
 #include "Components/BrushComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "NavigationSystem.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "PhysicsEngine/BodySetup.h"
@@ -441,6 +443,44 @@ void ADungeonGenerator::UpdateRoomVisibility()
 	{
 		UpdateActor(ExitPortal);
 	}
+
+	UpdateOutsideBlur();
+}
+
+void ADungeonGenerator::UpdateOutsideBlur()
+{
+	const AZombieEscapeCharacter* Player = Cast<AZombieEscapeCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	UCameraComponent* Camera = Player ? Player->GetTopDownCameraComponent() : nullptr;
+	if (Camera == nullptr)
+	{
+		return;
+	}
+	if (OutsideBlurInstance == nullptr)
+	{
+		UMaterialInterface* Material = OutsideBlurMaterial.LoadSynchronous();
+		if (Material == nullptr)
+		{
+			return;
+		}
+		OutsideBlurInstance = UMaterialInstanceDynamic::Create(Material, this);
+	}
+	OutsideBlurInstance->SetScalarParameterValue(TEXT("Stencil"), float(OutsideStencilValue));
+	OutsideBlurInstance->SetScalarParameterValue(TEXT("Radius"), OutsideBlurRadius);
+	OutsideBlurInstance->SetVectorParameterValue(TEXT("Tint"), OutsideTint);
+	OutsideBlurInstance->SetScalarParameterValue(TEXT("TintAmount"), OutsideTintAmount);
+
+	const URoomThemeData* Theme = LevelThemes.Num() > 0 ? LevelThemes[FMath::Clamp(CurrentLevel - 1, 0, LevelThemes.Num() - 1)].Get() : nullptr;
+	const float Weight = (Theme != nullptr && Theme->bNaturalBoundary) ? 1.f : 0.f;
+	TArray<FWeightedBlendable>& Blendables = Camera->PostProcessSettings.WeightedBlendables.Array;
+	FWeightedBlendable* Entry = Blendables.FindByPredicate([this](const FWeightedBlendable& Blendable)
+	{
+		return Blendable.Object == OutsideBlurInstance;
+	});
+	if (Entry == nullptr)
+	{
+		Entry = &Blendables.Add_GetRef(FWeightedBlendable(Weight, OutsideBlurInstance));
+	}
+	Entry->Weight = Weight;
 }
 
 bool ADungeonGenerator::IsRoomDiscovered(const FIntPoint& Cell) const

@@ -127,6 +127,29 @@ bool FRoomBoundaryLayoutTest::RunTest(const FString& Parameters)
 				return false;
 			}
 		}
+
+		// Scenery outside: beyond the edge rows, within reach, off the door paths, only low pieces beyond near edges.
+		FRandomStream OutsideStream(Seed);
+		const TArray<FRoomBoundaryPlacement> Outside = FRoomBoundaryLayout::GenerateOutside(OutsideStream, Params, Tall, Low, DoorMask);
+		if (!TestTrue(Ctx + TEXT(": the outside is populated"), Outside.Num() > 20))
+		{
+			return false;
+		}
+		for (const FRoomBoundaryPlacement& Piece : Outside)
+		{
+			const float BeyondX = FMath::Abs(Piece.Location.X) - Half;
+			const float BeyondY = FMath::Abs(Piece.Location.Y) - Half;
+			const float Beyond = FMath::Max(BeyondX, BeyondY);
+			const bool bNearZone = (BeyondX > 0.f && Piece.Location.X < 0.f) || (BeyondY > 0.f && Piece.Location.Y < 0.f);
+			if (!TestTrue(Ctx + TEXT(": outside pieces stay out of the room and its edge rows"), Beyond >= Params.OutsideNearInnerDistance)
+				|| !TestTrue(Ctx + TEXT(": outside pieces within reach"), Beyond <= Params.OutsideReach)
+				|| !TestFalse(Ctx + TEXT(": door paths stay clear"), FRoomBoundaryLayout::IsOnDoorPath(Params, DoorMask, Piece.Location,
+					FMath::Max(Piece.HalfLength, Piece.HalfDepth) - 0.1f))
+				|| !TestFalse(Ctx + TEXT(": nothing tall between the camera and the room"), bNearZone && Piece.bTall))
+			{
+				return false;
+			}
+		}
 	}
 	return true;
 }
