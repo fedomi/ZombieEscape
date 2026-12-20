@@ -11,13 +11,13 @@ namespace
 	/** Tries to find a piece short enough for the space left before a doorway. */
 	constexpr int32 FitAttemptsBeforeDoor = 4;
 
-	FVector2D SideNormal(int32 Side)
+	FVector2D BoundarySideNormal(int32 Side)
 	{
 		const FVector Normal = DungeonDirection::ToVector(EDungeonDirection(Side));
 		return FVector2D(Normal.X, Normal.Y);
 	}
 
-	int32 PickWeighted(FRandomStream& Stream, TArrayView<const FRoomBoundaryCandidate> Candidates, bool bLooseOnly)
+	int32 PickBoundaryCandidate(FRandomStream& Stream, TArrayView<const FRoomBoundaryCandidate> Candidates, bool bLooseOnly)
 	{
 		auto WeightOf = [bLooseOnly](const FRoomBoundaryCandidate& Candidate)
 		{
@@ -69,7 +69,7 @@ namespace
 		const float RowDepth = bBackRow ? Params.BackRowDistance : 0.f;
 		const float End = Half + Params.CornerOverhang + RowDepth;
 		const float Spacing = bBackRow ? Params.BackRowSpacing : Params.LooseSpacing;
-		const FVector2D Normal = SideNormal(Side);
+		const FVector2D Normal = BoundarySideNormal(Side);
 		const FVector2D Tangent(-Normal.Y, Normal.X);
 		// Edge-aligned meshes face -Y: local +Y along the outward normal, local X along the edge.
 		const float AlignedYaw = FMath::RadiansToDegrees(FMath::Atan2(-Normal.X, Normal.Y));
@@ -85,7 +85,7 @@ namespace
 			bool bBlockedByDoor = false;
 			for (int32 Attempt = 0; Attempt < FitAttemptsBeforeDoor; ++Attempt)
 			{
-				Index = PickWeighted(Stream, Candidates, bBackRow);
+				Index = PickBoundaryCandidate(Stream, Candidates, bBackRow);
 				if (Index == INDEX_NONE)
 				{
 					return;
@@ -153,7 +153,7 @@ bool FRoomBoundaryLayout::IsFarSide(const FRoomBoundaryLayoutParams& Params, int
 {
 	const float YawRadians = FMath::DegreesToRadians(Params.ViewYaw);
 	const FVector2D View(FMath::Cos(YawRadians), FMath::Sin(YawRadians));
-	return FVector2D::DotProduct(SideNormal(Side), View) > Params.FarSideMinDot;
+	return FVector2D::DotProduct(BoundarySideNormal(Side), View) > Params.FarSideMinDot;
 }
 
 float FRoomBoundaryLayout::GetDoorGapHalfWidth(const FRoomBoundaryLayoutParams& Params)
@@ -206,7 +206,7 @@ bool FRoomBoundaryLayout::IsOnDoorPath(const FRoomBoundaryLayoutParams& Params, 
 		{
 			continue;
 		}
-		const FVector2D Normal = SideNormal(Side);
+		const FVector2D Normal = BoundarySideNormal(Side);
 		const FVector2D Tangent(-Normal.Y, Normal.X);
 		const float Across = FVector2D::DotProduct(Location, Normal) - Half;
 		const float Along = FVector2D::DotProduct(Location, Tangent);
@@ -232,7 +232,7 @@ TArray<FRoomBoundaryPlacement> FRoomBoundaryLayout::GenerateOutside(FRandomStrea
 		const FVector2D Direction = FMath::Abs(X) >= FMath::Abs(Y) ? FVector2D(FMath::Sign(X), 0.f) : FVector2D(0.f, FMath::Sign(Y));
 		for (int32 Side = 0; Side < DungeonDirection::Count; ++Side)
 		{
-			if (SideNormal(Side).Equals(Direction, 0.01f))
+			if (BoundarySideNormal(Side).Equals(Direction, 0.01f))
 			{
 				return Side;
 			}
@@ -274,7 +274,7 @@ TArray<FRoomBoundaryPlacement> FRoomBoundaryLayout::GenerateOutside(FRandomStrea
 			const bool bTall = bFarZone && TallCandidates.Num() > 0 && PieceRoll >= Params.OutsideLowShareFar;
 			TArrayView<const FRoomBoundaryCandidate> Pool = bTall ? TallCandidates : LowCandidates;
 			FRandomStream PickStream(int32(PieceRoll * MAX_int32));
-			const int32 Index = PickWeighted(PickStream, Pool, false);
+			const int32 Index = PickBoundaryCandidate(PickStream, Pool, false);
 			if (Index == INDEX_NONE)
 			{
 				continue;
