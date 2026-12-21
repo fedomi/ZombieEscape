@@ -169,8 +169,21 @@ void ADungeonRoom::BuildGeometry()
 			FloorColor = Theme->FloorColor;
 		}
 	}
+	const bool bNaturalGround = Theme != nullptr && Theme->UsesNaturalGround();
+	if (bNaturalGround)
+	{
+		// Open-air levels: the clearing is the same ground as the outside; special rooms only lean towards their colour.
+		FloorColor = RoomData.Type == EDungeonRoomType::Combat || RoomData.Type == EDungeonRoomType::Start
+			? Theme->FloorColor
+			: FMath::Lerp(Theme->FloorColor, GetRoomTypeColor(RoomData.Type), Theme->SpecialRoomGroundTint);
+	}
 	UStaticMeshComponent* Floor = AddBox(TEXT("Floor"), FVector(0.f, 0.f, -10.f), FVector(RoomSize, RoomSize, 20.f), FloorColor);
-	if (FloorMaterial != nullptr)
+	if (bNaturalGround)
+	{
+		Floor->SetMaterial(0, Theme->GroundMaterial);
+		UCombatLibrary::TintMesh(Floor, FloorColor);
+	}
+	else if (FloorMaterial != nullptr)
 	{
 		Floor->SetMaterial(0, FloorMaterial);
 		if (UMaterialInstanceDynamic* FloorInstance = UCombatLibrary::TintMesh(Floor, FloorColor))
@@ -310,9 +323,10 @@ void ADungeonRoom::BuildNaturalBoundary()
 	{
 		UStaticMeshComponent* Ground = AddBox(*FString::Printf(TEXT("BoundaryGround_%d"), Index), Slabs[Index].Center,
 			Slabs[Index].Size, Theme->BoundaryGroundColor, false, false);
-		if (BoundaryGroundMaterial != nullptr)
+		UMaterialInterface* GroundMaterial = Theme->UsesNaturalGround() ? Theme->GroundMaterial.Get() : BoundaryGroundMaterial.Get();
+		if (GroundMaterial != nullptr)
 		{
-			Ground->SetMaterial(0, BoundaryGroundMaterial);
+			Ground->SetMaterial(0, GroundMaterial);
 			UCombatLibrary::TintMesh(Ground, Theme->BoundaryGroundColor);
 		}
 		MarkAsOutside(Ground);

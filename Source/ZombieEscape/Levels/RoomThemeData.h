@@ -6,6 +6,7 @@
 #include "Engine/DataAsset.h"
 #include "RoomThemeData.generated.h"
 
+class UMaterialInterface;
 class UStaticMesh;
 
 /** One kind of decoration a room can be filled with. */
@@ -93,11 +94,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary")
 	TObjectPtr<UStaticMesh> BoundaryDoorBarrierMesh;
 
-	/** Ground around the room, under the boundary props (flat colour). */
+	/** Ground around the room, under the boundary props: flat colour, or the tint of the GroundMaterial when there is one. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boundary")
 	FLinearColor BoundaryGroundColor = FLinearColor(0.05f, 0.12f, 0.07f);
 
-	/** Floor colour of the combat rooms (special rooms keep their type colour). */
+	/** Floor colour of the combat rooms (special rooms keep their type colour). With a GroundMaterial, its tint. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Floor")
 	FLinearColor FloorColor = FLinearColor(0.5f, 0.45f, 0.38f);
+
+	/**
+	 * Natural-boundary levels only: ground material (world-space texture tinted through its "Color" parameter) used for
+	 * the room floor and for the ground around the room, so the clearing and the outside read as one field.
+	 * Empty: the room keeps its flagstone floor and the flat outside ground.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Floor")
+	TObjectPtr<UMaterialInterface> GroundMaterial;
+
+	/** With a GroundMaterial: how far special rooms (treasure, shop, boss...) tint the ground towards their type colour. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Floor", meta = (ClampMin = "0", ClampMax = "1"))
+	float SpecialRoomGroundTint = 0.3f;
+
+	bool UsesNaturalGround() const { return bNaturalBoundary && GroundMaterial != nullptr; }
 };
