@@ -23,11 +23,38 @@ class UZEOptionsWidget;
  * required; a designer can still subclass them in Blueprint for styling later.
  */
 
-/** Minimap: rooms of the current level drawn with Slate boxes (visited, discovered, current, special). */
+/**
+ * Minimap: rooms of the current level drawn with Slate boxes (visited, discovered, current, special).
+ * Drawn with the game camera's view: turned by its yaw and squashed by its pitch, so "up" on the map is "up" on screen.
+ */
 UCLASS()
 class ZOMBIEESCAPE_API UZEMinimapWidget : public UUserWidget
 {
 	GENERATED_BODY()
+
+public:
+	/** Turn and tilt the map like the player's camera. Off: flat top-down map with grid north up. */
+	UPROPERTY(EditDefaultsOnly, Category = "Minimap")
+	bool bMatchCameraView = true;
+
+	/** Camera yaw and pitch used when there is no player character to read them from. */
+	UPROPERTY(EditDefaultsOnly, Category = "Minimap")
+	float FallbackCameraYaw = 45.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Minimap", meta = (ClampMin = "-89", ClampMax = "0"))
+	float FallbackCameraPitch = -40.f;
+
+	/** Grid cells that fit across the widget at full zoom; the map zooms out when the discovered rooms need more room. */
+	UPROPERTY(EditDefaultsOnly, Category = "Minimap", meta = (ClampMin = "3"))
+	float CellsAcross = 5.f;
+
+	/** Part of a grid cell covered by its room box (the rest is the gap between rooms). */
+	UPROPERTY(EditDefaultsOnly, Category = "Minimap", meta = (ClampMin = "0.3", ClampMax = "1"))
+	float RoomFill = 0.8f;
+
+	/** Empty border, in pixels, kept around the rooms. */
+	UPROPERTY(EditDefaultsOnly, Category = "Minimap", meta = (ClampMin = "0"))
+	float MapPadding = 10.f;
 
 protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;

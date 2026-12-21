@@ -131,6 +131,7 @@ public:
 	FORCEINLINE USpringArmComponent* GetCameraBoom() const { return CameraBoom; }
 	/** Ground direction the camera looks along, in degrees (Camera|Style). */
 	FORCEINLINE float GetCameraYaw() const { return CameraYaw; }
+	FORCEINLINE float GetCameraPitch() const { return CameraPitch; }
 	FORCEINLINE UHealthComponent* GetHealthComponent() const { return HealthComponent; }
 	FORCEINLINE UWeaponInventoryComponent* GetWeaponInventory() const { return WeaponInventory; }
 	FORCEINLINE UPlayerStatsComponent* GetPlayerStats() const { return PlayerStats; }

@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/ZEWidgets.h"
+#include "UI/MinimapProjection.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "UObject/ConstructorHelpers.h"
@@ -173,23 +174,55 @@ int32 UZEMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 
 	const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
 	const FVector2f Size = FVector2f(AllottedGeometry.GetLocalSize());
-	constexpr int32 Radius = 5;
-	const float Step = FMath::Min(Size.X, Size.Y) / (2 * Radius + 1);
-	const float Cell = Step * 0.8f;
 
-	auto Box = [&](const FVector2f& Pos, const FVector2f& BoxSize, const FLinearColor& Color, int32 Layer)
+	// Same view as the game camera: turned by its yaw, squashed by its pitch.
+	float Yaw = FallbackCameraYaw;
+	float Pitch = FallbackCameraPitch;
+	if (const AZombieEscapeCharacter* Player = Cast<AZombieEscapeCharacter>(GetOwningPlayerPawn()))
 	{
-		FSlateDrawElement::MakeBox(OutDrawElements, Layer, AllottedGeometry.ToPaintGeometry(BoxSize, FSlateLayoutTransform(Pos)),
-			White, ESlateDrawEffect::None, Color * InWidgetStyle.GetColorAndOpacityTint());
-	};
+		Yaw = Player->GetCameraYaw();
+		Pitch = Player->GetCameraPitch();
+	}
+	const FMinimapProjection Projection = bMatchCameraView
+		? FMinimapProjection::Make(Yaw, FMath::Sin(FMath::DegreesToRadians(FMath::Abs(Pitch))))
+		: FMinimapProjection::Make(0.f, 1.f);
 
-	Box(FVector2f::ZeroVector, Size, FLinearColor(0.f, 0.f, 0.f, 0.45f), LayerId + 1);
-
-	// Grid +X (north) is screen up, +Y (east) is screen right, like the camera.
-	auto CellPos = [&](const FIntPoint& GridCell)
+	// Fit the discovered rooms: full zoom shows CellsAcross cells; zoom out if they need more, centred on them.
+	FVector2f Min(TNumericLimits<float>::Max());
+	FVector2f Max(TNumericLimits<float>::Lowest());
+	for (const FDungeonRoomData& Room : Gen->GetLayout().Rooms)
 	{
-		return FVector2f((GridCell.Y + Radius) * Step + (Step - Cell) * 0.5f, (Radius - GridCell.X) * Step + (Step - Cell) * 0.5f);
+		if (Gen->IsRoomDiscovered(Room.Cell))
+		{
+			const FVector2f P = Projection.ProjectCell(Room.Cell);
+			Min = FVector2f(FMath::Min(Min.X, P.X), FMath::Min(Min.Y, P.Y));
+			Max = FVector2f(FMath::Max(Max.X, P.X), FMath::Max(Max.Y, P.Y));
+		}
+	}
+	if (Min.X > Max.X)
+	{
+		Min = Max = FVector2f::ZeroVector;
+	}
+	const FVector2f RoomHalf = Projection.ProjectedHalfExtent(1.f);
+	const FVector2f Span = (Max - Min) + RoomHalf * 2.f;
+	const FVector2f Usable = FVector2f(FMath::Max(1.f, Size.X - 2.f * MapPadding), FMath::Max(1.f, Size.Y - 2.f * MapPadding));
+	const float Step = FMath::Min3(FMath::Min(Size.X, Size.Y) / CellsAcross, Usable.X / Span.X, Usable.Y / Span.Y);
+	const FVector2f Origin = Size * 0.5f - (Min + Max) * 0.5f * Step;
+	const float Cell = Step * RoomFill;
+
+	// Every box is drawn square in map space and turned/squashed around its centre by the projection.
+	const FSlateRenderTransform MapTransform(FMatrix2x2(Projection.A, Projection.C, Projection.B, Projection.D));
+	auto Box = [&](const FVector2f& Center, float Side, const FLinearColor& Color, int32 Layer)
+	{
+		const FGeometry BoxGeometry = AllottedGeometry.MakeChild(FVector2f(Side), FSlateLayoutTransform(Center - FVector2f(Side * 0.5f)),
+			MapTransform, FVector2f(0.5f, 0.5f));
+		FSlateDrawElement::MakeBox(OutDrawElements, Layer, BoxGeometry.ToPaintGeometry(), White, ESlateDrawEffect::None,
+			Color * InWidgetStyle.GetColorAndOpacityTint());
 	};
+	auto CellCenter = [&](const FIntPoint& GridCell) { return Origin + Projection.ProjectCell(GridCell) * Step; };
+
+	FSlateDrawElement::MakeBox(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), White, ESlateDrawEffect::None,
+		FLinearColor(0.f, 0.f, 0.f, 0.45f) * InWidgetStyle.GetColorAndOpacityTint());
 
 	for (const FDungeonRoomData& Room : Gen->GetLayout().Rooms)
 	{
@@ -197,7 +230,7 @@ int32 UZEMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 		{
 			continue;
 		}
-		const FVector2f Pos = CellPos(Room.Cell);
+		const FVector2f Center = CellCenter(Room.Cell);
 		const bool bVisited = Gen->IsRoomVisited(Room.Cell);
 
 		for (int32 Dir = 0; Dir < DungeonDirection::Count; ++Dir)
@@ -206,8 +239,8 @@ int32 UZEMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 			if (Room.HasDoor(Direction) && Gen->IsRoomDiscovered(Room.Cell + DungeonDirection::ToOffset(Direction)))
 			{
 				const FIntPoint Offset = DungeonDirection::ToOffset(Direction);
-				const FVector2f Center = Pos + FVector2f(Cell * 0.5f) + FVector2f(Offset.Y * Step * 0.5f, -Offset.X * Step * 0.5f);
-				Box(Center - FVector2f(2.5f), FVector2f(5.f), FLinearColor(0.6f, 0.6f, 0.6f, 0.9f), LayerId + 2);
+				const FVector2f DoorCenter = Center + Projection.Transform(FVector2f(Offset.Y, -Offset.X)) * (Step * 0.5f);
+				Box(DoorCenter, Step * 0.22f, FLinearColor(0.6f, 0.6f, 0.6f, 0.9f), LayerId + 2);
 			}
 		}
 
@@ -219,9 +252,9 @@ int32 UZEMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& All
 		}
 		if (Room.Cell == Gen->GetCurrentCell())
 		{
-			Box(Pos - FVector2f(2.f), FVector2f(Cell + 4.f), FLinearColor::White, LayerId + 2);
+			Box(Center, Cell + 4.f, FLinearColor::White, LayerId + 2);
 		}
-		Box(Pos, FVector2f(Cell), Fill, LayerId + 3);
+		Box(Center, Cell, Fill, LayerId + 3);
 	}
 	return LayerId + 3;
 }
