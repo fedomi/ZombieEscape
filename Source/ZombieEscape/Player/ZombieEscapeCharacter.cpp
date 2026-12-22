@@ -517,7 +517,8 @@ void AZombieEscapeCharacter::UpdateCamera(float DeltaSeconds)
 {
 	if (bDebugCloseCamera)
 	{
-		CameraBoom->SetWorldLocation(GetActorLocation() + FVector(0.f, 0.f, 40.f));
+		// The camera feedback keeps adding the framing offset to TargetOffset: cancel it so the player stays centred.
+		CameraBoom->SetWorldLocation(GetActorLocation() + FVector(0.f, 0.f, 40.f) - CameraBoom->TargetOffset);
 		return;
 	}
 	const ADungeonGenerator* Generator = DungeonGenerator.Get();

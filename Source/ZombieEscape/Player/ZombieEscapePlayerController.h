@@ -77,6 +77,10 @@ public:
 	UFUNCTION(Exec)
 	void DebugTapFire(float Period);
 
+	/** Debug: every Interval seconds, logs the raised-arm weight, fire intent and right arm bone positions. */
+	UFUNCTION(Exec)
+	void DebugLogArm(float Interval);
+
 	/** Debug: moves the player by X, Y cm (world), e.g. behind a near wall to check the camera occlusion dither. */
 	UFUNCTION(Exec)
 	void DebugOffset(float X, float Y);

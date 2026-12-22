@@ -338,6 +338,26 @@ void AZombieEscapePlayerController::DebugStatus(const FString& Effect)
 	}
 }
 
+void AZombieEscapePlayerController::DebugLogArm(float Interval)
+{
+	FTimerHandle Handle;
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		const AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn());
+		const USkeletalMeshComponent* Mesh = PlayerCharacter ? PlayerCharacter->GetMesh() : nullptr;
+		const UPlayerAnimInstance* Anim = Mesh ? Cast<UPlayerAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+		if (Anim == nullptr)
+		{
+			return;
+		}
+		const FTransform C = Mesh->GetComponentTransform();
+		auto Local = [&](const TCHAR* Bone) { return C.InverseTransformPosition(Mesh->GetBoneLocation(Bone)).ToString(); };
+		UE_LOG(LogZombieEscape, Warning, TEXT("[ARM] weight %.2f fire %d yaw %.1f lod %d | upperarm %s | lowerarm %s | hand %s"), Anim->GetArmRaiseWeight(),
+			PlayerCharacter->WantsToFire() ? 1 : 0, PlayerCharacter->GetActorRotation().Yaw, Mesh->GetPredictedLODLevel(),
+			*Local(TEXT("upperarm_r")), *Local(TEXT("lowerarm_r")), *Local(TEXT("hand_r")));
+	}), FMath::Max(0.05f, Interval), true);
+}
+
 void AZombieEscapePlayerController::DebugTapFire(float Period)
 {
 	if (AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn()))
