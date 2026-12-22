@@ -88,7 +88,7 @@ void UPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
 
-	const float TargetArmWeight = ShouldRaiseArm() ? 1.f : 0.f;
+	const float TargetArmWeight = ShouldRaiseArm(DeltaSeconds) ? 1.f : 0.f;
 	ArmWeight = ArmBlendTime > 0.f
 		? FMath::FInterpConstantTo(ArmWeight, TargetArmWeight, DeltaSeconds, 1.f / ArmBlendTime)
 		: TargetArmWeight;
@@ -123,17 +123,26 @@ void UPlayerAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	}
 }
 
-bool UPlayerAnimInstance::ShouldRaiseArm() const
+bool UPlayerAnimInstance::ShouldRaiseArm(float DeltaSeconds)
 {
 	const AZombieEscapeCharacter* Character = Cast<AZombieEscapeCharacter>(TryGetPawnOwner());
-	if (Character == nullptr || Character->IsDead() || !Character->WantsToFire())
+	if (Character == nullptr || Character->IsDead())
 	{
+		ArmHoldRemaining = 0.f;
 		return false;
 	}
 	const UWeaponInventoryComponent* Inventory = Character->GetWeaponInventory();
 	const AWeaponBase* Weapon = Inventory ? Inventory->GetActiveWeapon() : nullptr;
 	const UWeaponData* Data = Weapon ? Weapon->GetWeaponData() : nullptr;
-	return Data != nullptr && Data->bRaiseArmWhenFiring;
+	if (Data == nullptr || !Data->bRaiseArmWhenFiring)
+	{
+		ArmHoldRemaining = 0.f;
+		return false;
+	}
+	// Firing shot by shot (a click or a tap per shot) keeps the arm up between shots instead of dropping it
+	// after every click: half raised, the blend between the two poses folds the arm across the chest.
+	ArmHoldRemaining = Character->WantsToFire() ? ArmHoldTime : FMath::Max(0.f, ArmHoldRemaining - DeltaSeconds);
+	return ArmHoldRemaining > 0.f;
 }
 
 float UPlayerAnimInstance::GetMeleeSwingTime() const

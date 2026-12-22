@@ -211,6 +211,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm", meta = (ClampMin = "0"))
 	float ArmBlendTime = 0.1f;
 
+	/** Seconds the arm stays raised after the fire button is released, so firing shot by shot keeps it up. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation|Arm", meta = (ClampMin = "0"))
+	float ArmHoldTime = 0.8f;
+
 	// --- Melee swing (bat): procedural, played every time a melee weapon swings ---
 
 	UPROPERTY(EditDefaultsOnly, Category = "Animation|Swing")
@@ -278,8 +282,11 @@ protected:
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
 private:
-	/** Whether the owner is firing a weapon that raises the arm. */
-	bool ShouldRaiseArm() const;
+	/** Whether the arm should be raised: firing a weapon that raises it, or less than ArmHoldTime since that. */
+	bool ShouldRaiseArm(float DeltaSeconds);
+
+	/** Seconds the arm stays raised after the last moment the owner wanted to fire. */
+	float ArmHoldRemaining = 0.f;
 
 	/** Seconds since the active melee weapon swung (negative: no melee weapon or no swing). */
 	float GetMeleeSwingTime() const;

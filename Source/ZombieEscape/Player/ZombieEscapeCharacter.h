@@ -85,6 +85,9 @@ public:
 	void DebugSetAimInput(const FVector2D& Input) { AimInput = Input; }
 
 	/** Debug: walks towards screen direction Input, turning back every second (zero stops). */
+	/** Debug: taps fire (held 0.1 s) every Period seconds, like clicking each shot (Period <= 0 stops). */
+	void DebugSetTapFire(float Period) { DebugTapPeriod = Period; DebugTapTime = 0.f; bFireHeld = false; }
+
 	void DebugSetMoveInput(const FVector2D& Input) { DebugMoveInput = Input; DebugMoveTime = 0.f; }
 
 	/** Debug: camera Length cm from the character's chest at Rotation (Length <= 0 restores the game camera). */
@@ -327,4 +330,6 @@ private:
 	bool bDebugCloseCamera = false;
 	FVector2D DebugMoveInput = FVector2D::ZeroVector;
 	float DebugMoveTime = 0.f;
+	float DebugTapPeriod = 0.f;
+	float DebugTapTime = 0.f;
 };

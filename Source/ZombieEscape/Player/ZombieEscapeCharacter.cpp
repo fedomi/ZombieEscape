@@ -488,6 +488,11 @@ void AZombieEscapeCharacter::Tick(float DeltaSeconds)
 	}
 
 	UpdateFacing(DeltaSeconds);
+	if (DebugTapPeriod > 0.f)
+	{
+		DebugTapTime += DeltaSeconds;
+		bFireHeld = FMath::Fmod(DebugTapTime, DebugTapPeriod) < 0.1f;
+	}
 	if (!DebugMoveInput.IsZero())
 	{
 		DebugMoveTime += DeltaSeconds;

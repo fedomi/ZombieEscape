@@ -73,6 +73,10 @@ public:
 	UFUNCTION(Exec)
 	void DebugMove(float X, float Y);
 
+	/** Debug: taps fire every Period seconds (each tap held 0.1 s, like clicking every shot); 0 stops. */
+	UFUNCTION(Exec)
+	void DebugTapFire(float Period);
+
 	/** Debug: moves the player by X, Y cm (world), e.g. behind a near wall to check the camera occlusion dither. */
 	UFUNCTION(Exec)
 	void DebugOffset(float X, float Y);

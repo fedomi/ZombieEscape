@@ -338,6 +338,14 @@ void AZombieEscapePlayerController::DebugStatus(const FString& Effect)
 	}
 }
 
+void AZombieEscapePlayerController::DebugTapFire(float Period)
+{
+	if (AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn()))
+	{
+		PlayerCharacter->DebugSetTapFire(Period);
+	}
+}
+
 void AZombieEscapePlayerController::DebugMove(float X, float Y)
 {
 	if (AZombieEscapeCharacter* PlayerCharacter = Cast<AZombieEscapeCharacter>(GetPawn()))
